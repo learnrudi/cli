@@ -225,7 +225,7 @@ export async function resolveStackSecret(name, stackId, { discovery = false } = 
   validateLink(entry.stack, name, entry.reference);
   try {
     const { stdout } = await runOp('op', ['read', '--no-newline', entry.reference], {
-      timeout: 20000, killSignal: 'SIGKILL', maxBuffer: 65536, windowsHide: true
+      timeout: 60_000, killSignal: 'SIGKILL', maxBuffer: 65536, windowsHide: true
     });
     if (stdout && !stdout.includes('\0')) return stdout;
   } catch {

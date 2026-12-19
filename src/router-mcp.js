@@ -23,7 +23,7 @@ import * as os from 'os';
 
 import { resolveStackSecret } from '@learnrudi/secrets';
 import { createRouterDispatcher } from '@learnrudi/mcp/router-core';
-import { loadRouterSettings } from './router-settings.js';
+import { loadRouterSettings, toolTimeoutMs } from './router-settings.js';
 import { createResultReceipt } from './router-results.js';
 
 // =============================================================================
@@ -35,8 +35,6 @@ const RUDI_JSON_PATH = path.join(RUDI_HOME, 'rudi.json');
 const TOOL_INDEX_PATH = path.join(RUDI_HOME, 'cache', 'tool-index.json');
 
 const REQUEST_TIMEOUT_MS = 30000;
-// Speech allows 120 seconds at the provider plus a 5-second outer allowance.
-const SPEECH_TIMEOUT_MS = 150000;
 const MAX_OUTSTANDING_REQUESTS = 128;
 const PROTOCOL_VERSION = '2024-11-05';
 const DEFAULT_IDLE_TTL_MS = 10 * 60 * 1000;
@@ -638,11 +636,7 @@ async function executeStackTool({ stackId, toolName, arguments: arguments_ }) {
 
   const server = await getOrSpawnServer(stackId);
   await initializeStack(server, stackId);
-  const deadlines = routerSettings[stackId]?.toolTimeoutMs;
-  const timeoutMs = deadlines && Object.hasOwn(deadlines, toolName)
-    ? deadlines[toolName]
-    : (stackId === 'stack:speech-generator' && toolName === 'generate_speech'
-      ? SPEECH_TIMEOUT_MS : REQUEST_TIMEOUT_MS);
+  const timeoutMs = toolTimeoutMs(stackId, toolName, routerSettings[stackId]?.toolTimeoutMs);
 
   const response = await sendToStack(server, {
     jsonrpc: '2.0',
