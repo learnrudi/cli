@@ -40,7 +40,7 @@ export function listSecrets(): Promise<string[]>;
 /**
  * Check if a secret exists
  */
-export function hasSecret(name: string): Promise<boolean>;
+export function hasSecret(name: string, stackId?: string): Promise<boolean>;
 
 /**
  * Get masked version of secrets (for display)
@@ -60,3 +60,6 @@ export function getStorageInfo(): {
  * Get all secrets (for internal use)
  */
 export function getAllSecrets(): Record<string, unknown>;
+
+export function linkOnePassword(stack: string, name: string, reference: string, force?: boolean): void;
+export function resolveStackSecret(name: string, stackId: string, options?: { discovery?: boolean }): Promise<string | null>;

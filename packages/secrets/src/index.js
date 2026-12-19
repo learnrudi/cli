@@ -5,10 +5,13 @@
  * This is the same approach used by AWS CLI, SSH, GitHub CLI, etc.
  */
 
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 import * as fs from 'fs';
 import * as path from 'path';
 import { PATHS } from '@learnrudi/env';
 
+const runOp = promisify(execFile);
 const SECRETS_FILE = path.join(PATHS.home, 'secrets.json');
 
 function isSecretsObject(value) {
@@ -101,7 +104,7 @@ export function saveSecrets(secrets) {
  */
 export async function getSecret(name) {
   const secrets = loadSecrets();
-  return secrets[name] || null;
+  return typeof secrets[name] === 'string' ? secrets[name] || null : null;
 }
 
 /**
@@ -135,9 +138,12 @@ export async function listSecrets() {
 /**
  * Check if a secret exists
  */
-export async function hasSecret(name) {
+export async function hasSecret(name, stackId) {
   const secrets = loadSecretsWithoutMutation();
   const value = secrets[name];
+  if (value?.provider === '1password') {
+    return stackId === undefined || value.stack === stackId.replace(/^stack:/, '');
+  }
   return typeof value === 'string' && value.trim() !== '';
 }
 
@@ -149,7 +155,9 @@ export async function getMaskedSecrets() {
   const masked = {};
 
   for (const [name, value] of Object.entries(secrets)) {
-    if (typeof value !== 'string' || value.trim() === '') {
+    if (value?.provider === '1password') {
+      masked[name] = '1password';
+    } else if (typeof value !== 'string' || value.trim() === '') {
       masked[name] = '(pending)';
     } else if (value.length > 8) {
       masked[name] = value.slice(0, 4) + '...' + value.slice(-4);
@@ -177,4 +185,51 @@ export function getStorageInfo() {
  */
 export function getAllSecrets() {
   return loadSecrets();
+}
+
+function validateLink(stack, name, reference) {
+  const parts = typeof reference === 'string' ? reference.slice(5).split('/') : [];
+  if (typeof stack !== 'string' || !/^[a-z0-9][a-z0-9_-]*$/.test(stack)
+    || typeof name !== 'string' || !/^[A-Z][A-Z0-9_]*$/.test(name)
+    || !reference?.startsWith?.('op://') || reference.length > 2048
+    || ![3, 4].includes(parts.length)
+    || parts.some(part => !part.trim() || !/^[a-zA-Z0-9_. -]+$/.test(part))) {
+    throw new Error('Expected stack, UPPER_CASE name and op://vault/item/[section/]field');
+  }
+}
+
+export function linkOnePassword(stack, name, reference, force = false) {
+  validateLink(stack, name, reference);
+  ensureSecretsFile();
+  let secrets;
+  try {
+    secrets = JSON.parse(fs.readFileSync(SECRETS_FILE, 'utf8'));
+  } catch {
+    throw new Error('Invalid secrets file');
+  }
+  if (!isSecretsObject(secrets)) throw new Error('Invalid secrets file');
+  if (secrets[name] && !force) throw new Error('Secret already exists. Use --force to replace.');
+  secrets[name] = { provider: '1password', stack, reference };
+  saveSecrets(secrets);
+}
+
+// Only a trusted launch path supplies the target stack. Inspection never resolves links.
+export async function resolveStackSecret(name, stackId, { discovery = false } = {}) {
+  const entry = loadSecretsWithoutMutation()[name];
+  if (typeof entry === 'string') return entry || null;
+  if (!entry) return null;
+  if (discovery) throw new Error('Linked credentials require cached discovery. Run rudi index.');
+  if (entry.provider !== '1password' || entry.stack !== stackId?.replace(/^stack:/, '')) {
+    throw new Error('Credential is not bound to this stack');
+  }
+  validateLink(entry.stack, name, entry.reference);
+  try {
+    const { stdout } = await runOp('op', ['read', '--no-newline', entry.reference], {
+      timeout: 20000, killSignal: 'SIGKILL', maxBuffer: 65536, windowsHide: true
+    });
+    if (stdout && !stdout.includes('\0')) return stdout;
+  } catch {
+    // execFile errors contain argv and provider output. Never forward them.
+  }
+  throw new Error('1Password resolution failed. Check op installation, sign-in and vault access.');
 }

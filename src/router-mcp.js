@@ -21,6 +21,7 @@ import * as path from 'path';
 import * as readline from 'readline';
 import * as os from 'os';
 
+import { resolveStackSecret } from '@learnrudi/secrets';
 import { createRouterDispatcher } from '@learnrudi/mcp/router-core';
 import { loadRouterSettings } from './router-settings.js';
 import { createResultReceipt } from './router-results.js';
@@ -31,7 +32,6 @@ import { createResultReceipt } from './router-results.js';
 
 const RUDI_HOME = process.env.RUDI_HOME || path.join(os.homedir(), '.rudi');
 const RUDI_JSON_PATH = path.join(RUDI_HOME, 'rudi.json');
-const SECRETS_PATH = path.join(RUDI_HOME, 'secrets.json');
 const TOOL_INDEX_PATH = path.join(RUDI_HOME, 'cache', 'tool-index.json');
 
 const REQUEST_TIMEOUT_MS = 30000;
@@ -312,25 +312,11 @@ function loadToolIndex() {
 }
 
 /**
- * Load secrets.json
- * @returns {Object<string, string>}
- */
-function loadSecrets() {
-  try {
-    const content = fs.readFileSync(SECRETS_PATH, 'utf-8');
-    return JSON.parse(content);
-  } catch {
-    return {};
-  }
-}
-
-/**
  * Get secrets for a specific stack
  * @param {string} stackId
  * @returns {Object<string, string>}
  */
-function getStackSecrets(stackId) {
-  const allSecrets = loadSecrets();
+async function getStackSecrets(stackId, discovery) {
   const stackConfig = rudiConfig?.stacks?.[stackId];
   if (!stackConfig?.secrets) return {};
 
@@ -338,9 +324,8 @@ function getStackSecrets(stackId) {
   for (const secretDef of stackConfig.secrets) {
     const name = typeof secretDef === 'string' ? secretDef : (secretDef.name || secretDef.key);
     if (!name) continue;
-    if (allSecrets[name]) {
-      result[name] = allSecrets[name];
-    }
+    const value = await resolveStackSecret(name, stackId, { discovery });
+    if (value) result[name] = value;
   }
   return result;
 }
@@ -355,7 +340,7 @@ function getStackSecrets(stackId) {
  * @param {Object} stackConfig
  * @returns {StackServer}
  */
-function spawnStackServer(stackId, stackConfig) {
+function spawnStackServer(stackId, stackConfig, secrets) {
   const launch = stackConfig.launch;
   if (!launch || !launch.bin) {
     throw new Error(`Stack ${stackId} has no launch configuration`);
@@ -368,7 +353,6 @@ function spawnStackServer(stackId, stackConfig) {
     }
   }
 
-  const secrets = getStackSecrets(stackId);
   const env = { ...process.env, ...routerSettings[stackId]?.env, ...secrets };
   prependRudiExecutionPath(env);
 
@@ -453,7 +437,20 @@ function spawnStackServer(stackId, stackConfig) {
  * @param {string} stackId
  * @returns {StackServer}
  */
-function getOrSpawnServer(stackId) {
+const starting = new Map();
+
+async function getOrSpawnServer(stackId, discovery = false) {
+  if (starting.has(stackId)) return starting.get(stackId);
+  const pending = startServer(stackId, discovery);
+  starting.set(stackId, pending);
+  try {
+    return await pending;
+  } finally {
+    starting.delete(stackId);
+  }
+}
+
+async function startServer(stackId, discovery) {
   const existing = serverPool.get(stackId);
   if (existing && isProcessUsable(existing.process) && !existing.terminating) {
     markServerUsed(existing);
@@ -472,7 +469,7 @@ function getOrSpawnServer(stackId) {
     throw new Error(`Stack not installed: ${stackId}`);
   }
 
-  const server = spawnStackServer(stackId, stackConfig);
+  const server = spawnStackServer(stackId, stackConfig, await getStackSecrets(stackId, discovery));
   serverPool.set(stackId, server);
   return server;
 }
@@ -602,7 +599,7 @@ async function discoverStackTools() {
       continue;
     }
     try {
-      const server = getOrSpawnServer(stackId);
+      const server = await getOrSpawnServer(stackId, true);
       await initializeStack(server, stackId);
 
       const response = await sendToStack(server, {
@@ -639,7 +636,7 @@ async function executeStackTool({ stackId, toolName, arguments: arguments_ }) {
     throw new Error(`Stack not found: ${stackId}`);
   }
 
-  const server = getOrSpawnServer(stackId);
+  const server = await getOrSpawnServer(stackId);
   await initializeStack(server, stackId);
   const deadlines = routerSettings[stackId]?.toolTimeoutMs;
   const timeoutMs = deadlines && Object.hasOwn(deadlines, toolName)

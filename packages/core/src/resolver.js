@@ -256,7 +256,7 @@ async function resolveRelatedSkills(pkg) {
     if (!skillId || seen.has(skillId)) continue;
     seen.add(skillId);
 
-    const skillPkg = await getPackage(skillId);
+    const skillPkg = await getInstallableRegistryPackage(skillId);
     if (!skillPkg) {
       if (skillId === operatorSkillId) {
         throw new Error(`operator skill package not found: ${skillId}`);
@@ -267,6 +267,7 @@ async function resolveRelatedSkills(pkg) {
     relatedSkills.push({
       id: skillId,
       kind: 'skill',
+      path: skillPkg.path,
       name: skillPkg.name,
       version: skillPkg.version,
       installed: isPackageInstalled(skillId),

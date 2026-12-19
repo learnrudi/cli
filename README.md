@@ -82,7 +82,7 @@ RUDI supports four installation sources:
 
 ### Secret Management
 
-MCP stacks often require API keys and tokens. RUDI stores secrets in `~/.rudi/secrets.json` (mode 0600) and injects them as environment variables when running stacks. Secrets are never exposed in process listings or logs.
+MCP stacks often require API keys and tokens. RUDI stores secrets in `~/.rudi/secrets.json` (mode 0600) and injects them as environment variables when running stacks. Only grant credentials to trusted stacks. See [1Password references](docs/cli-layout-and-installation.md#1password-references) for scoped injection.
 
 ## Usage
 
@@ -199,6 +199,7 @@ rudi info skill:vercel
 
 ```bash
 rudi secrets list                      # Show configured secrets (masked)
+rudi secrets link github GITHUB_TOKEN 'op://Work/GitHub/token'  # Store a scoped reference
 rudi secrets set SLACK_BOT_TOKEN       # Set a secret (prompts for value)
 rudi secrets set OPENAI_API_KEY "sk-..." # Set with value
 rudi secrets get OPENAI_API_KEY        # Print raw value for scripts only

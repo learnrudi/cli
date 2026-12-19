@@ -10,7 +10,7 @@ import * as fs from 'fs/promises';
 import * as path from 'path';
 import { execFileSync as defaultExecFileSync } from 'child_process';
 import { listInstalled } from '@learnrudi/core';
-import { getSecret as defaultGetSecret } from '@learnrudi/secrets';
+import { resolveStackSecret as defaultGetSecret } from '@learnrudi/secrets';
 import * as net from 'net';
 
 /**
@@ -152,7 +152,7 @@ export async function resolveAuthSecrets(stack, options = {}) {
     const name = normalizeEnvSecretName(secret, index);
     if (!name) continue;
 
-    const value = await getSecret(name);
+    const value = await getSecret(name, stack.id);
     if (value !== undefined && value !== null && value !== '') {
       resolved[name] = String(value);
     } else if (isSecretRequired(secret)) {
@@ -260,6 +260,9 @@ export async function cmdAuth(args, flags) {
     }
 
     const stackPath = stack.path;
+    if (stack.id !== 'stack:' + path.basename(stackPath)) {
+      throw new Error('Stack ID does not match its installation directory');
+    }
 
     // Detect runtime and auth script
     const authInfo = await detectRuntime(stackPath);

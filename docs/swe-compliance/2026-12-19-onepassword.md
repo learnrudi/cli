@@ -1,0 +1,17 @@
+# 1Password integration, 2026-12-19
+
+High risk credential boundary. CLI 797980b and registry 664c233. Codex feature branch codex/op-provider-1219 in each repository. Keep both checkouts for independent review and acceptance. No publication or host changes.
+
+1. Scope per repository. CLI owns stack-scoped reference storage, launch resolution and separate generated bundles. Registry owns system binary, read-only discovery, operator and generated indexes.
+2. Prove behavior with isolated fake op and temporary homes. Preserve file secrets. Reject invalid bindings and cross-stack use. No plaintext in storage, diagnostics or metadata. No command execution tool.
+3. Check launch consumers, run repository checks, focused SWE debt scans and independent review. Follow manual doctrine, Appendix C and co-pilot standard.
+4. Verify docs against runnable commands. Live vault, host rollout and publication remain separate. Record evidence before acceptance.
+
+## Verification record
+
+- Red then green on `node --test src/__tests__/unit/onepassword.test.js` in CLI. Missing links, failed launch, indexing type error, unsafe malformed file diagnostics, OAuth identity mismatch, scope-blind readiness and live discovery each reproduced before correction. Seven cases passed after integration. `node --test packages/core/src/__tests__/unit/resolver-related-skills.test.js` reproduced missing catalog path and passed after preserving it.
+- CLI Node 24.22.0 with the CI test wrapper setting, `pnpm test` passed 960 with 10 skipped. The workstation Node 24.21 was below the CLI minimum. `pnpm build` reproduced the generated JS checksums on repeat with existing CJS import.meta warnings. `node scripts/agent-debt-runner.mjs --changed-since origin/main --no-log` and `npm pack --dry-run` passed.
+- Registry stack `npm test` initially lacked a discovery module, then failed on status before implementing the remaining metadata routes. Both tests passed in the isolated install. The registry's own `npm test` passed 433 with 11 skipped on its normal Node 24.21 toolchain. The temporary Node 24.22 paired with an external npm failed two registry containment checks on npm path permissions. Validation passed 192 packages, indexes:sync, indexes:check, catalog:clean:check, build and npm pack --dry-run --json passed.
+- Cross-repository smoke used a temporary HOME and RUDI_HOME with USE_LOCAL_REGISTRY=true and RUDI_REGISTRY_ROOT set to the registry checkout. Installation found system op 2.41.1 via binary:op, installed stack plus operator with --no-sync-skills, and indexed four tools. Each installed stdio route returned projected results using a synthetic op. No live vault, desktop approval, rotation or Windows behavior was exercised.
+- Focused SWE debt scans covered 15 CLI files and 3 stack files using their runtime entrypoints, zero errors or warnings. Independent review confirmed the OAuth, malformed file, discovery and scoped readiness fixes. Standards, Spec and focused Proof passed. The stack README and operator describe the discovery boundary. The CLI guide records scope, injection, runtime prerequisites, limitations and rotation.
+- Keep the task worktrees under ~/.codex/worktrees/op-provider-1219/ named cli and registry for review. Owner Codex. HEADs remain the baseline revisions above, no accepted revision yet. Revisit after acceptance. No production consumers changed. CLI source, CLI generated distribution and registry catalog are separate proposed commit boundaries.

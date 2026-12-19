@@ -853,7 +853,7 @@ async function checkSecrets(manifest) {
     const isRequired = isSecretRequired(secret);
     if (!key) continue;
 
-    const exists = await hasSecret(key);
+    const exists = await hasSecret(key, manifest.id);
     if (exists) {
       found.push(key);
     } else if (isRequired) {
@@ -1109,7 +1109,7 @@ export async function cmdInstall(args, flags, dependencies = {}) {
         const isRequired = isSecretRequired(secret);
         if (!name) continue;
 
-        const exists = await hasSecret(name);
+        const exists = await hasSecret(name, resolved.id);
         if (exists) {
           secretsCheck.found.push(name);
           console.log(`  ✓ ${name} (from secrets store)`);
@@ -1370,7 +1370,7 @@ export async function cmdInstall(args, flags, dependencies = {}) {
     const envExampleKeys = await parseEnvExample(result.path);
     for (const key of envExampleKeys) {
       if (!found.includes(key) && !missing.includes(key)) {
-        const exists = await hasSecret(key);
+        const exists = await hasSecret(key, manifest.id);
         if (!exists) {
           missing.push(key);
         } else {
@@ -1384,7 +1384,7 @@ export async function cmdInstall(args, flags, dependencies = {}) {
     if (missing.length > 0) {
       for (const key of missing) {
         const existing = await getSecret(key);
-        if (existing === null) {
+        if (existing === null && !await hasSecret(key)) {
           // Add empty placeholder - hasSecret() will return false for empty strings
           await setSecret(key, '');
         }
