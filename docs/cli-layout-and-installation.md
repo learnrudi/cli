@@ -258,3 +258,20 @@ daemon on an ephemeral loopback port. Existing user services are untouched.
 
 See the [Node 24 follow-up ledger](swe-compliance/2026-10-15-node24-fresh-install-and-commits.md)
 for results and commit/publication state.
+
+## 1Password references
+
+Install the [1Password CLI](https://developer.1password.com/docs/cli/get-started/) and enable desktop integration. Verify that the intended account is active and that the CLI and router both have a trusted PATH containing `op`. To configure a stack's declared key, use its short installation name.
+
+```sh
+op --version
+rudi secrets link github GITHUB_TOKEN 'op://Work/GitHub/token'
+rudi secrets list
+rudi index
+```
+
+The link saves the provider, target stack and reference in the active RUDI home's `secrets.json` (0600). Existing local strings keep their behavior. One entry per key is supported. Use `--force` only to replace an existing entry. Use `rudi secrets remove GITHUB_TOKEN --force` to unlink locally. Neither command edits 1Password. References can appear in shell history and process arguments. Prefer IDs for private names. Supported paths have vault, item, optional section and field segments using ASCII letters, digits, spaces, periods, underscores or hyphens. No query parameters.
+
+Only `secrets link` creates a binding. `secrets set` saves a literal. Listing and readiness checks do not verify live access. `secrets get` exits with status 1 for links. Stack launch via the router, direct MCP, runner and OAuth resolves declared links via `op read --no-newline`. A wrong stack, failed lookup, empty value, NUL, timeout (20 seconds) or oversized output (64 KiB) stops launch. The target receives a plaintext environment variable and must protect its own logs, outputs and children. This is a trusted local process boundary. It does not isolate malicious software or override ordinary inherited environment access.
+
+Tool indexing omits linked values. Stacks must support discovery before authentication. Use the cache for linked stacks. Restart the router after rotating or removing links to replace pooled processes. Agent host credentials are separate. Optional metadata discovery uses `rudi install stack:1password` with a registry that includes the stack, operator and `binary:op`. No discovery package is needed to resolve links.

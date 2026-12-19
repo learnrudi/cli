@@ -79,6 +79,7 @@ test('resolvePackage surfaces related skills without adding them to dependency i
       },
     ]
   );
+  assert.equal(resolved.relatedSkills[0].path, 'catalog/skills/shortform-your-words-script.md');
   assert.deepEqual(getInstallOrder(resolved).map((pkg) => pkg.id), ['stack:video-editor']);
 
   fs.rmSync(root, { recursive: true, force: true });

@@ -4,6 +4,7 @@
  */
 
 import {
+  resolveStackSecret,
   loadSecrets as loadSharedSecrets,
   saveSecrets as saveSharedSecrets
 } from '@learnrudi/secrets';
@@ -38,16 +39,16 @@ export function saveSecrets(secrets) {
  * @param {(string | SecretDefinition)[]} required - Required secret names or definitions
  * @returns {Promise<Object>} Secrets object (name -> value)
  */
-export async function getSecrets(required) {
-  const allSecrets = loadSecrets();
+export async function getSecrets(required, stackId) {
   const result = {};
 
   for (const req of required || []) {
-    const name = typeof req === 'string' ? req : req.name;
+    const name = typeof req === 'string' ? req : req.name || req.key;
     const isRequired = typeof req === 'string' ? true : req.required !== false;
 
-    if (allSecrets[name]) {
-      result[name] = allSecrets[name];
+    const value = await resolveStackSecret(name, stackId);
+    if (value) {
+      result[name] = value;
     } else if (isRequired) {
       throw new Error(`Missing required secret: ${name}`);
     }
@@ -66,7 +67,7 @@ export function checkSecrets(required) {
   const missing = [];
 
   for (const req of required || []) {
-    const name = typeof req === 'string' ? req : req.name;
+    const name = typeof req === 'string' ? req : req.name || req.key;
     const isRequired = typeof req === 'string' ? true : req.required !== false;
 
     if (isRequired && !allSecrets[name]) {
@@ -183,6 +184,7 @@ export function exportToEnv() {
   const lines = [];
 
   for (const [name, value] of Object.entries(secrets)) {
+    if (typeof value !== 'string') continue;
     // Escape single quotes in value
     const escaped = String(value).replace(/'/g, "'\\''");
     lines.push(`export ${name}='${escaped}'`);

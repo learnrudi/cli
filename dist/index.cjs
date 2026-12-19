@@ -10166,7 +10166,7 @@ async function resolveRelatedSkills(pkg) {
     const skillId = normalizeSkillPackageId(id);
     if (!skillId || seen.has(skillId)) continue;
     seen.add(skillId);
-    const skillPkg = await getPackage(skillId);
+    const skillPkg = await getInstallableRegistryPackage(skillId);
     if (!skillPkg) {
       if (skillId === operatorSkillId) {
         throw new Error(`operator skill package not found: ${skillId}`);
@@ -10176,6 +10176,7 @@ async function resolveRelatedSkills(pkg) {
     relatedSkills.push({
       id: skillId,
       kind: "skill",
+      path: skillPkg.path,
       name: skillPkg.name,
       version: skillPkg.version,
       installed: isPackageInstalled(skillId),
@@ -13119,7 +13120,8 @@ function getStackSecrets(stackConfig) {
     const name = typeof secretDef === "string" ? secretDef : secretDef?.name || secretDef?.key;
     const required = typeof secretDef === "object" ? secretDef.required !== false : true;
     if (!name) continue;
-    if (allSecrets[name] && allSecrets[name].trim() !== "") {
+    if (allSecrets[name]?.provider === "1password") continue;
+    if (typeof allSecrets[name] === "string" && allSecrets[name].trim() !== "") {
       secrets[name] = allSecrets[name];
     } else if (required) {
       missing.push(name);
@@ -13766,7 +13768,7 @@ function saveSecrets(secrets) {
 }
 async function getSecret(name) {
   const secrets = loadSecrets2();
-  return secrets[name] || null;
+  return typeof secrets[name] === "string" ? secrets[name] || null : null;
 }
 async function setSecret(name, value) {
   const secrets = loadSecrets2();
@@ -13784,16 +13786,21 @@ async function listSecrets() {
   const secrets = loadSecrets2();
   return Object.keys(secrets).sort();
 }
-async function hasSecret(name) {
+async function hasSecret(name, stackId) {
   const secrets = loadSecretsWithoutMutation();
   const value = secrets[name];
+  if (value?.provider === "1password") {
+    return stackId === void 0 || value.stack === stackId.replace(/^stack:/, "");
+  }
   return typeof value === "string" && value.trim() !== "";
 }
 async function getMaskedSecrets() {
   const secrets = loadSecrets2();
   const masked = {};
   for (const [name, value] of Object.entries(secrets)) {
-    if (typeof value !== "string" || value.trim() === "") {
+    if (value?.provider === "1password") {
+      masked[name] = "1password";
+    } else if (typeof value !== "string" || value.trim() === "") {
       masked[name] = "(pending)";
     } else if (value.length > 8) {
       masked[name] = value.slice(0, 4) + "..." + value.slice(-4);
@@ -13810,12 +13817,56 @@ function getStorageInfo() {
     permissions: "0600 (owner read/write only)"
   };
 }
-var fs13, path14, SECRETS_FILE;
+function validateLink(stack, name, reference) {
+  const parts = typeof reference === "string" ? reference.slice(5).split("/") : [];
+  if (typeof stack !== "string" || !/^[a-z0-9][a-z0-9_-]*$/.test(stack) || typeof name !== "string" || !/^[A-Z][A-Z0-9_]*$/.test(name) || !reference?.startsWith?.("op://") || reference.length > 2048 || ![3, 4].includes(parts.length) || parts.some((part) => !part.trim() || !/^[a-zA-Z0-9_. -]+$/.test(part))) {
+    throw new Error("Expected stack, UPPER_CASE name and op://vault/item/[section/]field");
+  }
+}
+function linkOnePassword(stack, name, reference, force = false) {
+  validateLink(stack, name, reference);
+  ensureSecretsFile();
+  let secrets;
+  try {
+    secrets = JSON.parse(fs13.readFileSync(SECRETS_FILE, "utf8"));
+  } catch {
+    throw new Error("Invalid secrets file");
+  }
+  if (!isSecretsObject(secrets)) throw new Error("Invalid secrets file");
+  if (secrets[name] && !force) throw new Error("Secret already exists. Use --force to replace.");
+  secrets[name] = { provider: "1password", stack, reference };
+  saveSecrets(secrets);
+}
+async function resolveStackSecret(name, stackId, { discovery = false } = {}) {
+  const entry = loadSecretsWithoutMutation()[name];
+  if (typeof entry === "string") return entry || null;
+  if (!entry) return null;
+  if (discovery) throw new Error("Linked credentials require cached discovery. Run rudi index.");
+  if (entry.provider !== "1password" || entry.stack !== stackId?.replace(/^stack:/, "")) {
+    throw new Error("Credential is not bound to this stack");
+  }
+  validateLink(entry.stack, name, entry.reference);
+  try {
+    const { stdout } = await runOp("op", ["read", "--no-newline", entry.reference], {
+      timeout: 2e4,
+      killSignal: "SIGKILL",
+      maxBuffer: 65536,
+      windowsHide: true
+    });
+    if (stdout && !stdout.includes("\0")) return stdout;
+  } catch {
+  }
+  throw new Error("1Password resolution failed. Check op installation, sign-in and vault access.");
+}
+var import_node_child_process, import_node_util, fs13, path14, runOp, SECRETS_FILE;
 var init_src4 = __esm({
   "packages/secrets/src/index.js"() {
+    import_node_child_process = require("node:child_process");
+    import_node_util = require("node:util");
     fs13 = __toESM(require("fs"), 1);
     path14 = __toESM(require("path"), 1);
     init_src();
+    runOp = (0, import_node_util.promisify)(import_node_child_process.execFile);
     SECRETS_FILE = path14.join(PATHS.home, "secrets.json");
   }
 });
@@ -13938,14 +13989,13 @@ async function checkSecretsReady(stackId, stackConfig) {
     const missing = [];
     let checked = 0;
     for (const entry of secrets) {
-      const secretName = typeof entry === "string" ? entry : entry.name;
+      const secretName = typeof entry === "string" ? entry : entry.name || entry.key;
       const required = typeof entry === "string" ? true : entry.required !== false;
       if (!required) {
         continue;
       }
       checked++;
-      const value = await getSecret(secretName);
-      if (!value || value.trim() === "") {
+      if (!await hasSecret(secretName, stackId)) {
         missing.push(secretName);
       }
     }
@@ -22724,7 +22774,7 @@ async function unregisterMcpAll(stackId, targetAgents = null) {
 }
 
 // src/utils/subprocess.js
-var import_node_child_process = require("node:child_process");
+var import_node_child_process2 = require("node:child_process");
 function assertCommandValue(value, label) {
   if (typeof value !== "string" || value.length === 0 || value.includes("\0")) {
     throw new Error(`Invalid command ${label}`);
@@ -22741,12 +22791,12 @@ function createWhichCommand(commandName) {
   return createCommandPlan("which", [commandName]);
 }
 function runCommand(command, args = [], options = {}) {
-  const { execFileSync: execFileSync12 = import_node_child_process.execFileSync, ...execOptions } = options;
+  const { execFileSync: execFileSync12 = import_node_child_process2.execFileSync, ...execOptions } = options;
   const plan = createCommandPlan(command, args);
   return execFileSync12(plan.command, plan.args, execOptions);
 }
 function runCommandPlan2(plan, options = {}) {
-  const { execFileSync: execFileSync12 = import_node_child_process.execFileSync, ...execOptions } = options;
+  const { execFileSync: execFileSync12 = import_node_child_process2.execFileSync, ...execOptions } = options;
   const normalized = createCommandPlan(plan?.command, plan?.args || []);
   const mergedOptions = plan?.cwd ? { cwd: assertCommandValue(plan.cwd, "cwd"), ...execOptions } : execOptions;
   return execFileSync12(normalized.command, normalized.args, mergedOptions);
@@ -23901,14 +23951,14 @@ var import_node_fs8 = __toESM(require("node:fs"), 1);
 var import_node_path9 = __toESM(require("node:path"), 1);
 var import_node_crypto4 = __toESM(require("node:crypto"), 1);
 var import_node_url2 = require("node:url");
-var import_node_child_process3 = require("node:child_process");
+var import_node_child_process4 = require("node:child_process");
 
 // src/agent-host/task-audit.js
 var import_node_fs5 = __toESM(require("node:fs"), 1);
 var import_node_path6 = __toESM(require("node:path"), 1);
 var import_node_os2 = __toESM(require("node:os"), 1);
 var import_node_url = require("node:url");
-var import_node_child_process2 = require("node:child_process");
+var import_node_child_process3 = require("node:child_process");
 var import_meta = {};
 function isQualifiedTaskAuditHost() {
   return process.platform === "darwin" && import_node_os2.default.release().startsWith("24.") && process.arch === "x64";
@@ -23923,7 +23973,7 @@ function auditHelperPath() {
   return helper;
 }
 function invoke(args) {
-  return JSON.parse((0, import_node_child_process2.execFileSync)(auditHelperPath(), args, {
+  return JSON.parse((0, import_node_child_process3.execFileSync)(auditHelperPath(), args, {
     encoding: "utf8",
     timeout: 5e3,
     maxBuffer: 16384,
@@ -25566,12 +25616,12 @@ async function runTaskCapsule(reference, request, environment) {
     StandardOutPath: import_node_path9.default.join(directory, "stdout"),
     StandardErrorPath: import_node_path9.default.join(directory, "stderr")
   });
-  (0, import_node_child_process3.execFileSync)("/usr/bin/plutil", ["-convert", "xml1", "-o", import_node_path9.default.join(directory, "job.plist"), import_node_path9.default.join(directory, "job.json")], { stdio: "pipe" });
+  (0, import_node_child_process4.execFileSync)("/usr/bin/plutil", ["-convert", "xml1", "-o", import_node_path9.default.join(directory, "job.plist"), import_node_path9.default.join(directory, "job.json")], { stdio: "pipe" });
   let complete = false;
   try {
-    (0, import_node_child_process3.execFileSync)("/bin/launchctl", ["bootstrap", `gui/${process.getuid()}`, import_node_path9.default.join(directory, "job.plist")], { stdio: "pipe", timeout: 5e3 });
+    (0, import_node_child_process4.execFileSync)("/bin/launchctl", ["bootstrap", `gui/${process.getuid()}`, import_node_path9.default.join(directory, "job.plist")], { stdio: "pipe", timeout: 5e3 });
     const result = await waitForCapsuleResult(directory, request.timeout_seconds, () => {
-      const state = (0, import_node_child_process3.execFileSync)("/bin/launchctl", ["print", target], { encoding: "utf8", timeout: 2e3, maxBuffer: 262144 });
+      const state = (0, import_node_child_process4.execFileSync)("/bin/launchctl", ["print", target], { encoding: "utf8", timeout: 2e3, maxBuffer: 262144 });
       return /^\s*pid = [1-9][0-9]*$/m.test(state) && /^\s*state = running$/m.test(state);
     });
     if (result) {
@@ -25579,15 +25629,15 @@ async function runTaskCapsule(reference, request, environment) {
       if (result.error) throw new Error(result.error);
       return result.value;
     }
-    (0, import_node_child_process3.spawnSync)("/bin/launchctl", ["kill", "SIGTERM", target], { timeout: 5e3, stdio: "pipe" });
+    (0, import_node_child_process4.spawnSync)("/bin/launchctl", ["kill", "SIGTERM", target], { timeout: 5e3, stdio: "pipe" });
     throw new Error(`task capsule timed out; retain custody evidence at ${directory}`);
   } finally {
-    if (complete) (0, import_node_child_process3.spawnSync)("/bin/launchctl", ["bootout", target], { timeout: 15e3, stdio: "pipe" });
+    if (complete) (0, import_node_child_process4.spawnSync)("/bin/launchctl", ["bootout", target], { timeout: 15e3, stdio: "pipe" });
   }
 }
 
 // src/agent-host/task-codex-account.js
-var import_node_child_process4 = require("node:child_process");
+var import_node_child_process5 = require("node:child_process");
 var PROBE_SUPERVISOR = `
 const { spawn } = require('node:child_process');
 const stop = () => process.kill(-process.pid, 'SIGKILL');
@@ -25603,7 +25653,7 @@ const failed = () => {
 native.on('error', failed);
 native.on('exit', failed);
 `;
-async function inspectCodexTaskSeat(binaryPath, profile, environment, { spawnImpl = import_node_child_process4.spawn } = {}) {
+async function inspectCodexTaskSeat(binaryPath, profile, environment, { spawnImpl = import_node_child_process5.spawn } = {}) {
   const expected = profile.account;
   if (!expected) throw new Error("Codex account selection required");
   const account = await readNativeAccount(binaryPath, expected.config_directory, environment, spawnImpl);
@@ -25734,12 +25784,12 @@ function readNativeAccount(binaryPath, directory, environment, spawnImpl) {
 var import_node_fs11 = __toESM(require("node:fs"), 1);
 var import_node_os5 = __toESM(require("node:os"), 1);
 var import_node_path12 = __toESM(require("node:path"), 1);
-var import_node_child_process7 = require("node:child_process");
+var import_node_child_process8 = require("node:child_process");
 
 // src/agent-host/private-automation-profile.js
 var import_node_fs9 = __toESM(require("node:fs"), 1);
 var import_node_path10 = __toESM(require("node:path"), 1);
-var import_node_child_process5 = require("node:child_process");
+var import_node_child_process6 = require("node:child_process");
 var import_ajv = __toESM(require_ajv(), 1);
 var PRIVATE_AUTOMATION_PROFILE_ID = "private-automation-v1";
 var PRIVATE_AUTOMATION_MAX_PROMPT_BYTES = 2e5;
@@ -26029,7 +26079,7 @@ function semverAtLeast(actual, minimum) {
   return true;
 }
 function assertPrivateAutomationHostCapabilities({ binaryPath, profile }, dependencies = {}) {
-  const spawnSyncImpl = dependencies.spawnSyncImpl || import_node_child_process5.spawnSync;
+  const spawnSyncImpl = dependencies.spawnSyncImpl || import_node_child_process6.spawnSync;
   if (!profile || profile.id !== PRIVATE_AUTOMATION_PROFILE_ID) {
     throw new Error("private automation profile is required for capability preflight");
   }
@@ -26148,7 +26198,7 @@ function assertPrivateAutomationHostCapabilities({ binaryPath, profile }, depend
 var import_node_fs10 = __toESM(require("node:fs"), 1);
 var import_node_os4 = __toESM(require("node:os"), 1);
 var import_node_path11 = __toESM(require("node:path"), 1);
-var import_node_child_process6 = require("node:child_process");
+var import_node_child_process7 = require("node:child_process");
 function taskRouter() {
   const command = import_node_path11.default.join(import_node_os4.default.homedir(), ".rudi", "bins", "rudi-router");
   try {
@@ -26172,7 +26222,7 @@ function trustedTaskPath(binaryPath) {
     "/opt/homebrew/bin"
   ].join(":");
 }
-function trustedCodexToolApprovalArgs(binary, args, env, cwd, spawnSyncImpl = import_node_child_process6.spawnSync) {
+function trustedCodexToolApprovalArgs(binary, args, env, cwd, spawnSyncImpl = import_node_child_process7.spawnSync) {
   const result = spawnSyncImpl(binary, [...args, "mcp", "list", "--json"], {
     env,
     cwd,
@@ -26226,7 +26276,7 @@ function taskPermissionArgs(profile) {
   const rules = Object.entries(filesystem).map(([key, value]) => `${JSON.stringify(key)}=${JSON.stringify(value)}`).join(",");
   return ["-c", 'default_permissions="rudi_task"', "-c", `permissions={rudi_task={filesystem={${rules}},network={enabled=${profile.network === "enabled"}}}}`];
 }
-function taskCodexArgs(context, { spawnSyncImpl = import_node_child_process7.spawnSync } = {}) {
+function taskCodexArgs(context, { spawnSyncImpl = import_node_child_process8.spawnSync } = {}) {
   const args = ["--ask-for-approval", "never", "--no-daemon", "--enable", "code_mode_host"];
   if (context.taskProfile.account) args.push("-c", 'cli_auth_credentials_store="file"');
   if (context.taskProfile.reasoning_effort !== void 0) {
@@ -26277,7 +26327,7 @@ function taskCodexArgs(context, { spawnSyncImpl = import_node_child_process7.spa
   );
   return args;
 }
-async function assertTaskHostCapabilities({ binaryPath, profile }, { spawnSyncImpl = import_node_child_process7.spawnSync, spawnImpl } = {}) {
+async function assertTaskHostCapabilities({ binaryPath, profile }, { spawnSyncImpl = import_node_child_process8.spawnSync, spawnImpl } = {}) {
   if (process.platform !== "darwin") throw new Error("task shared permissions currently qualified on macOS only");
   for (let cursor = profile.working_directory; ; cursor = import_node_path12.default.dirname(cursor)) {
     if (profile.access_mode !== "trusted" && cursor !== import_node_os5.default.homedir() && import_node_fs11.default.existsSync(import_node_path12.default.join(cursor, ".codex", "config.toml"))) {
@@ -26461,7 +26511,7 @@ function readLaunchEvents({ eventFile, limitBytes = 1024 * 1024, offset = 0 }) {
 }
 
 // src/agent-host/events/stream.js
-var import_node_child_process9 = require("node:child_process");
+var import_node_child_process10 = require("node:child_process");
 
 // src/agent-host/events/providers/claude-task.js
 function consumeClaudeTaskEvent(state, event) {
@@ -26492,19 +26542,19 @@ function consumeClaudeTaskEvent(state, event) {
 var import_node_fs13 = __toESM(require("node:fs"), 1);
 var import_node_path14 = __toESM(require("node:path"), 1);
 var import_node_crypto5 = __toESM(require("node:crypto"), 1);
-var import_node_child_process8 = require("node:child_process");
+var import_node_child_process9 = require("node:child_process");
 var delay2 = (ms) => new Promise((resolve4) => setTimeout(resolve4, ms));
 function processIdentity(pid) {
   if (!Number.isSafeInteger(pid) || pid < 2) throw new Error("invalid custody PID");
   try {
-    const value = (0, import_node_child_process8.execFileSync)(
+    const value = (0, import_node_child_process9.execFileSync)(
       "/bin/ps",
       ["-p", String(pid), "-o", "pid=,pgid=,uid=,lstart="],
       { encoding: "utf8", timeout: 2e3, maxBuffer: 4096, env: { PATH: "/usr/bin:/bin", LC_ALL: "C" }, stdio: ["ignore", "pipe", "pipe"] }
     ).trim();
     const match = value.match(/^(\d+)\s+(\d+)\s+(\d+)\s+(.+)$/u);
     if (!match) throw new Error("invalid process identity");
-    const boot = process.platform === "linux" ? import_node_fs13.default.readFileSync("/proc/sys/kernel/random/boot_id", "utf8").trim() : (0, import_node_child_process8.execFileSync)(
+    const boot = process.platform === "linux" ? import_node_fs13.default.readFileSync("/proc/sys/kernel/random/boot_id", "utf8").trim() : (0, import_node_child_process9.execFileSync)(
       "/usr/sbin/sysctl",
       ["-n", "kern.bootsessionuuid"],
       { encoding: "utf8", timeout: 2e3, maxBuffer: 4096, stdio: ["ignore", "pipe", "pipe"] }
@@ -27350,7 +27400,7 @@ function executeForegroundLaunch({
   launchId,
   onSpawn = null,
   plan,
-  spawnImpl = import_node_child_process9.spawn,
+  spawnImpl = import_node_child_process10.spawn,
   taskStop = null,
   stderr = process.stderr,
   stdout = process.stdout,
@@ -28258,7 +28308,7 @@ function createLaunchStore({
 
 // src/agent-host/preflight.js
 var import_node_path20 = __toESM(require("node:path"), 1);
-var import_node_child_process11 = require("node:child_process");
+var import_node_child_process12 = require("node:child_process");
 
 // src/agent-host/providers/common.js
 var import_node_fs15 = __toESM(require("node:fs"), 1);
@@ -28545,7 +28595,7 @@ function claudeSandboxPlan(context, plan) {
 
 // src/agent-host/task-claude.js
 var import_node_path18 = __toESM(require("node:path"), 1);
-var import_node_child_process10 = require("node:child_process");
+var import_node_child_process11 = require("node:child_process");
 var TASK_COMPLETION_SCHEMA = JSON.stringify({
   type: "object",
   additionalProperties: false,
@@ -28644,7 +28694,7 @@ function taskClaudeEnvironment(binaryPath, profile = null) {
   }
   return environment;
 }
-function inspectClaudeTaskSeat(binaryPath, { spawnSyncImpl = import_node_child_process10.spawnSync, profile = null } = {}) {
+function inspectClaudeTaskSeat(binaryPath, { spawnSyncImpl = import_node_child_process11.spawnSync, profile = null } = {}) {
   const result = spawnSyncImpl(binaryPath, ["auth", "status"], {
     encoding: "utf8",
     timeout: 5e3,
@@ -28947,7 +28997,7 @@ function hasRudiRouter(provider) {
   return readAgentMcpServers(config).some((server) => server.name === "rudi" || import_node_path20.default.basename(String(server.command)) === "rudi-router");
 }
 async function inspectAgentHost(provider, dependencies = {}) {
-  const { spawnSyncImpl = import_node_child_process11.spawnSync } = dependencies;
+  const { spawnSyncImpl = import_node_child_process12.spawnSync } = dependencies;
   const canonicalProvider = resolveAgentProviderId(provider);
   const summarizeSkills = dependencies.summarizeNativeSkillHostImpl || summarizeNativeSkillHost;
   let skillProjection;
@@ -29009,7 +29059,7 @@ async function assertAgentHostReady({ binaryPath, provider }, dependencies = {})
 // src/agent-host/workspace.js
 var import_node_fs19 = __toESM(require("node:fs"), 1);
 var import_node_path22 = __toESM(require("node:path"), 1);
-var import_node_child_process12 = require("node:child_process");
+var import_node_child_process13 = require("node:child_process");
 
 // src/agent-host/workspace-manifest.js
 var import_node_crypto6 = __toESM(require("node:crypto"), 1);
@@ -29246,7 +29296,7 @@ function resolveAgentWorkspace(options, dependencies = {}) {
     taskProfile = null,
     workspace = null
   } = options || {};
-  const { execFileSyncImpl = import_node_child_process12.execFileSync } = dependencies;
+  const { execFileSyncImpl = import_node_child_process13.execFileSync } = dependencies;
   assertLaunchId(launchId);
   if (mode === TASK_MODE) assertTaskProfile(taskProfile);
   if (!VALID_MODES.has(mode)) {
@@ -29322,7 +29372,7 @@ function resolveAgentWorkspace(options, dependencies = {}) {
 }
 function cleanupUnstartedWorkspace(workspace, dependencies = {}) {
   if (!workspace || typeof workspace !== "object") return;
-  const { execFileSyncImpl = import_node_child_process12.execFileSync } = dependencies;
+  const { execFileSyncImpl = import_node_child_process13.execFileSync } = dependencies;
   const outputDestination = import_node_path22.default.resolve(workspace.outputDestination);
   const executionWorkspace = import_node_path22.default.resolve(workspace.executionWorkspace);
   if (!isInside2(executionWorkspace, outputDestination) && ![WORKSPACE_MODES.READ_ONLY, TASK_MODE].includes(workspace.mode)) {
@@ -29354,9 +29404,9 @@ function cleanupUnstartedWorkspace(workspace, dependencies = {}) {
 var import_node_fs20 = __toESM(require("node:fs"), 1);
 var import_node_os8 = __toESM(require("node:os"), 1);
 var import_node_path23 = __toESM(require("node:path"), 1);
-var import_node_child_process13 = require("node:child_process");
+var import_node_child_process14 = require("node:child_process");
 var TASK_CLAUDE_VERSION = "2.1.294";
-function assertClaudeTaskCapabilities({ binaryPath, profile }, { spawnSyncImpl = import_node_child_process13.spawnSync, helperPathImpl = auditHelperPath } = {}) {
+function assertClaudeTaskCapabilities({ binaryPath, profile }, { spawnSyncImpl = import_node_child_process14.spawnSync, helperPathImpl = auditHelperPath } = {}) {
   const helper = helperPathImpl();
   if (!profile.account || profile.access_mode !== "trusted" && profile.network !== "disabled") throw new Error("Claude task requires an explicit account and disabled tool network");
   for (const policy of [
@@ -29899,7 +29949,7 @@ var import_node_crypto8 = __toESM(require("node:crypto"), 1);
 
 // src/agent-host/detached.js
 var import_node_fs24 = __toESM(require("node:fs"), 1);
-var import_node_child_process14 = require("node:child_process");
+var import_node_child_process15 = require("node:child_process");
 
 // src/agent-host/resume.js
 var import_node_fs23 = __toESM(require("node:fs"), 1);
@@ -30053,7 +30103,7 @@ async function dispatchDetachedAgent({ launchId, operation, options }, dependenc
   const {
     entrypoint = process.argv[1],
     nodePath = process.execPath,
-    spawnImpl = import_node_child_process14.spawn,
+    spawnImpl = import_node_child_process15.spawn,
     timeoutMs = DEFAULT_START_TIMEOUT_MS
   } = dependencies;
   if (typeof entrypoint !== "string" || entrypoint.trim() === "") {
@@ -30199,11 +30249,11 @@ async function readDetachedWorkerRequest(stdin = process.stdin) {
 }
 
 // src/agent-host/process-lifecycle.js
-var import_node_child_process15 = require("node:child_process");
+var import_node_child_process16 = require("node:child_process");
 var TERMINAL_STATUSES3 = /* @__PURE__ */ new Set(["completed", "failed", "stopped"]);
 function verifyDetachedWorkerProcess(launch, dependencies = {}) {
   if (!launch?.ownerPid || launch.executionKind !== "detached") return false;
-  const execFileSyncImpl = dependencies.execFileSyncImpl || import_node_child_process15.execFileSync;
+  const execFileSyncImpl = dependencies.execFileSyncImpl || import_node_child_process16.execFileSync;
   try {
     const command = String(execFileSyncImpl("ps", [
       "-ww",
@@ -30270,7 +30320,7 @@ async function stopAgentLaunch(launchId, dependencies = {}) {
 // src/agent-host/workspace-lifecycle.js
 var import_node_fs25 = __toESM(require("node:fs"), 1);
 var import_node_path27 = __toESM(require("node:path"), 1);
-var import_node_child_process16 = require("node:child_process");
+var import_node_child_process17 = require("node:child_process");
 var TERMINAL_STATUSES4 = /* @__PURE__ */ new Set(["completed", "failed", "stopped"]);
 var MAX_DIFF_BYTES = 20 * 1024 * 1024;
 function git(execFileSyncImpl, cwd, args) {
@@ -30508,7 +30558,7 @@ function withLaunchStore(dependencies, operation) {
 function diffAgentLaunch(launchId, dependencies = {}) {
   return withLaunchStore(dependencies, (store) => {
     const launch = requireManagedLaunch(store, launchId);
-    const execFileSyncImpl = dependencies.execFileSyncImpl || import_node_child_process16.execFileSync;
+    const execFileSyncImpl = dependencies.execFileSyncImpl || import_node_child_process17.execFileSync;
     if (launch.workspaceMode === "worktree") {
       return {
         ...getGitChangeSet(launch, execFileSyncImpl),
@@ -30536,7 +30586,7 @@ function promoteAgentLaunch(launchId, dependencies = {}) {
       return { alreadyPromoted: true, changes: null, launch: existing };
     }
     const launch = requireManagedLaunch(store, launchId, { terminal: true });
-    const execFileSyncImpl = dependencies.execFileSyncImpl || import_node_child_process16.execFileSync;
+    const execFileSyncImpl = dependencies.execFileSyncImpl || import_node_child_process17.execFileSync;
     let changes;
     if (launch.workspaceMode === "worktree") {
       const targetStatus = git(execFileSyncImpl, launch.projectRoot, [
@@ -30610,7 +30660,7 @@ function discardAgentLaunch(launchId, dependencies = {}) {
       return { alreadyDiscarded: true, launch: existing };
     }
     const launch = requireManagedLaunch(store, launchId, { terminal: true });
-    const execFileSyncImpl = dependencies.execFileSyncImpl || import_node_child_process16.execFileSync;
+    const execFileSyncImpl = dependencies.execFileSyncImpl || import_node_child_process17.execFileSync;
     if (launch.workspaceMode === "worktree") cleanupGitWorktree(launch, execFileSyncImpl);
     import_node_fs25.default.rmSync(launch.outputDestination, { recursive: true, force: true });
     const updated = store.setDisposition(launchId, "discarded");
@@ -30719,7 +30769,7 @@ async function stopAgentGroup(groupId, dependencies = {}) {
 // src/daemon/runtime/lifecycle.js
 var import_node_fs27 = __toESM(require("node:fs"), 1);
 var import_node_path29 = __toESM(require("node:path"), 1);
-var import_node_child_process17 = require("node:child_process");
+var import_node_child_process18 = require("node:child_process");
 init_src();
 
 // src/daemon/client.js
@@ -31344,7 +31394,7 @@ function spawnDaemonProcess({
   logsDir = PATHS.logs,
   nodePath = process.execPath,
   serveArgs = ["serve"],
-  spawnImpl = import_node_child_process17.spawn
+  spawnImpl = import_node_child_process18.spawn
 } = {}) {
   import_node_fs27.default.mkdirSync(logsDir, { recursive: true });
   const stdoutPath = import_node_path29.default.join(logsDir, "daemon.out.log");
@@ -33082,7 +33132,7 @@ async function checkSecrets(manifest) {
     const key = getSecretName(secret);
     const isRequired = isSecretRequired(secret);
     if (!key) continue;
-    const exists = await hasSecret(key);
+    const exists = await hasSecret(key, manifest.id);
     if (exists) {
       found.push(key);
     } else if (isRequired) {
@@ -33296,7 +33346,7 @@ Dependency check:`);
         const name = getSecretName(secret);
         const isRequired = isSecretRequired(secret);
         if (!name) continue;
-        const exists = await hasSecret(name);
+        const exists = await hasSecret(name, resolved.id);
         if (exists) {
           secretsCheck.found.push(name);
           console.log(`  \u2713 ${name} (from secrets store)`);
@@ -33533,7 +33583,7 @@ ${depResult.error}`);
     const envExampleKeys = await parseEnvExample(result.path);
     for (const key of envExampleKeys) {
       if (!found.includes(key) && !missing.includes(key)) {
-        const exists = await hasSecret(key);
+        const exists = await hasSecret(key, manifest.id);
         if (!exists) {
           missing.push(key);
         } else {
@@ -33544,7 +33594,7 @@ ${depResult.error}`);
     if (missing.length > 0) {
       for (const key of missing) {
         const existing = await getSecret(key);
-        if (existing === null) {
+        if (existing === null && !await hasSecret(key)) {
           await setSecret(key, "");
         }
         try {
@@ -33633,14 +33683,14 @@ init_src4();
 function loadSecrets3() {
   return loadSecrets2();
 }
-async function getSecrets(required) {
-  const allSecrets = loadSecrets3();
+async function getSecrets(required, stackId) {
   const result = {};
   for (const req of required || []) {
-    const name = typeof req === "string" ? req : req.name;
+    const name = typeof req === "string" ? req : req.name || req.key;
     const isRequired = typeof req === "string" ? true : req.required !== false;
-    if (allSecrets[name]) {
-      result[name] = allSecrets[name];
+    const value = await resolveStackSecret(name, stackId);
+    if (value) {
+      result[name] = value;
     } else if (isRequired) {
       throw new Error(`Missing required secret: ${name}`);
     }
@@ -33651,7 +33701,7 @@ function checkSecrets2(required) {
   const allSecrets = loadSecrets3();
   const missing = [];
   for (const req of required || []) {
-    const name = typeof req === "string" ? req : req.name;
+    const name = typeof req === "string" ? req : req.name || req.key;
     const isRequired = typeof req === "string" ? true : req.required !== false;
     if (isRequired && !allSecrets[name]) {
       missing.push(name);
@@ -33741,7 +33791,7 @@ async function runStack(id, options = {}) {
   }
   const manifest = JSON.parse(fs63.readFileSync(manifestPath, "utf-8"));
   const { command, args } = resolveCommandFromManifest(manifest, packagePath);
-  const secrets = await getSecrets(manifest.requires?.secrets || []);
+  const secrets = await getSecrets(manifest.requires?.secrets || [], id);
   const runEnv = buildStackRunEnv({
     env,
     secrets,
@@ -34592,6 +34642,10 @@ init_src4();
 async function cmdSecrets(args, flags) {
   const subcommand = args[0];
   switch (subcommand) {
+    case "link":
+      linkOnePassword(args[1], args[2], args[3], flags.force === true);
+      console.log("Linked 1Password reference");
+      break;
     case "set":
       await secretsSet(args.slice(1), flags);
       break;
@@ -34615,6 +34669,7 @@ async function cmdSecrets(args, flags) {
 rudi secrets - Manage secrets (stored in ${getStorageInfo().backend})
 
 COMMANDS
+  link <stack> <name> <op://vault/item/field>   Bind a 1Password reference
   set <name>       Set a secret (prompts for value securely)
   get <name>       Get a secret value (for scripts)
   list             List configured secrets (values masked)
@@ -34627,8 +34682,7 @@ EXAMPLES
   rudi secrets remove GITHUB_TOKEN
 
 SECURITY
-  Secrets are stored in macOS Keychain when available.
-  Fallback uses encrypted JSON at ~/.rudi/secrets.json
+  Local values and references use secrets.json (0600). Only stack launches resolve links.
 `);
   }
 }
@@ -36940,7 +36994,7 @@ async function checkAuth(stackPath, runtime, options = {}) {
       }
       const required = typeof secret !== "object" || secret === null || secret.required !== false;
       if (required) requiredCount += 1;
-      const storedCredentialPresent = await hasSecret2(name);
+      const storedCredentialPresent = await hasSecret2(name, stackName);
       const localEnvCredentialPresent = envCredentialNames.has(name);
       if (storedCredentialPresent || localEnvCredentialPresent) {
         presentCount += 1;
@@ -37101,14 +37155,14 @@ function normalizeEnvSecretName(secret, index) {
   return name;
 }
 async function resolveAuthSecrets(stack, options = {}) {
-  const getSecret2 = options.getSecret || getSecret;
+  const getSecret2 = options.getSecret || resolveStackSecret;
   const resolved = {};
   const missing = [];
   const secrets = getManifestSecrets2(stack);
   for (const [index, secret] of secrets.entries()) {
     const name = normalizeEnvSecretName(secret, index);
     if (!name) continue;
-    const value = await getSecret2(name);
+    const value = await getSecret2(name, stack.id);
     if (value !== void 0 && value !== null && value !== "") {
       resolved[name] = String(value);
     } else if (isSecretRequired2(secret)) {
@@ -37127,7 +37181,7 @@ async function resolveAuthSecrets(stack, options = {}) {
 async function buildAuthEnvironment({
   stack,
   baseEnv = process.env,
-  getSecret: getSecret2 = getSecret
+  getSecret: getSecret2 = resolveStackSecret
 } = {}) {
   const secrets = await resolveAuthSecrets(stack, { getSecret: getSecret2 });
   return {
@@ -37192,6 +37246,9 @@ Installed stacks:`);
       process.exit(1);
     }
     const stackPath = stack.path;
+    if (stack.id !== "stack:" + path52.basename(stackPath)) {
+      throw new Error("Stack ID does not match its installation directory");
+    }
     const authInfo = await detectRuntime2(stackPath);
     if (!authInfo) {
       console.error(`No authentication script found for ${stackId}`);
@@ -37327,12 +37384,12 @@ function getRequiredSecrets(manifest) {
     required: typeof s === "object" ? s.required !== false : true
   }));
 }
-async function buildEnv2(manifest) {
+async function buildEnv2(manifest, stackName) {
   const env = { ...process.env };
   const requiredSecrets = getRequiredSecrets(manifest);
   const missing = [];
   for (const secret of requiredSecrets) {
-    const value = await getSecret(secret.name);
+    const value = await resolveStackSecret(secret.name, stackName);
     if (value) {
       env[secret.name] = value;
     } else if (secret.required) {
@@ -37364,7 +37421,7 @@ async function cmdMcp(args, flags) {
     console.error(`No manifest.json found in stack: ${stackName}`);
     process.exit(1);
   }
-  const { env, missing } = await buildEnv2(manifest);
+  const { env, missing } = await buildEnv2(manifest, stackName);
   if (missing.length > 0 && !flags.force) {
     console.error(`Missing required secrets for ${stackName}:`);
     for (const name of missing) {

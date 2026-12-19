@@ -14278,7 +14278,7 @@ var init_shims = __esm({
 // src/agent-host/task-capsule-worker.js
 var import_node_fs17 = __toESM(require("node:fs"), 1);
 var import_node_path20 = __toESM(require("node:path"), 1);
-var import_node_child_process13 = require("node:child_process");
+var import_node_child_process14 = require("node:child_process");
 
 // src/agent-host/task-audit.js
 var import_node_fs = __toESM(require("node:fs"), 1);
@@ -18505,7 +18505,7 @@ function createLaunchStore({
 
 // src/agent-host/preflight.js
 var import_node_path15 = __toESM(require("node:path"), 1);
-var import_node_child_process10 = require("node:child_process");
+var import_node_child_process11 = require("node:child_process");
 
 // packages/mcp/src/agents.js
 var import_fs = __toESM(require("fs"), 1);
@@ -19509,8 +19509,11 @@ init_src();
 init_shims();
 
 // packages/secrets/src/index.js
+var import_node_child_process10 = require("node:child_process");
+var import_node_util = require("node:util");
 var path19 = __toESM(require("path"), 1);
 init_src();
+var runOp = (0, import_node_util.promisify)(import_node_child_process10.execFile);
 var SECRETS_FILE = path19.join(PATHS.home, "secrets.json");
 
 // src/native-skills/lifecycle.js
@@ -19854,7 +19857,7 @@ function hasRudiRouter(provider) {
   return readAgentMcpServers(config).some((server) => server.name === "rudi" || import_node_path15.default.basename(String(server.command)) === "rudi-router");
 }
 async function inspectAgentHost(provider, dependencies = {}) {
-  const { spawnSyncImpl = import_node_child_process10.spawnSync } = dependencies;
+  const { spawnSyncImpl = import_node_child_process11.spawnSync } = dependencies;
   const canonicalProvider = resolveAgentProviderId(provider);
   const summarizeSkills = dependencies.summarizeNativeSkillHostImpl || summarizeNativeSkillHost;
   let skillProjection;
@@ -19916,7 +19919,7 @@ async function assertAgentHostReady({ binaryPath, provider }, dependencies = {})
 // src/agent-host/workspace.js
 var import_node_fs14 = __toESM(require("node:fs"), 1);
 var import_node_path17 = __toESM(require("node:path"), 1);
-var import_node_child_process11 = require("node:child_process");
+var import_node_child_process12 = require("node:child_process");
 
 // src/agent-host/workspace-manifest.js
 var import_node_crypto4 = __toESM(require("node:crypto"), 1);
@@ -20113,7 +20116,7 @@ function resolveAgentWorkspace(options, dependencies = {}) {
     taskProfile = null,
     workspace = null
   } = options || {};
-  const { execFileSyncImpl = import_node_child_process11.execFileSync } = dependencies;
+  const { execFileSyncImpl = import_node_child_process12.execFileSync } = dependencies;
   assertLaunchId(launchId);
   if (mode === TASK_MODE) assertTaskProfile(taskProfile);
   if (!VALID_MODES.has(mode)) {
@@ -20189,7 +20192,7 @@ function resolveAgentWorkspace(options, dependencies = {}) {
 }
 function cleanupUnstartedWorkspace(workspace, dependencies = {}) {
   if (!workspace || typeof workspace !== "object") return;
-  const { execFileSyncImpl = import_node_child_process11.execFileSync } = dependencies;
+  const { execFileSyncImpl = import_node_child_process12.execFileSync } = dependencies;
   const outputDestination = import_node_path17.default.resolve(workspace.outputDestination);
   const executionWorkspace = import_node_path17.default.resolve(workspace.executionWorkspace);
   if (!isInside2(executionWorkspace, outputDestination) && ![WORKSPACE_MODES.READ_ONLY, TASK_MODE].includes(workspace.mode)) {
@@ -20221,9 +20224,9 @@ function cleanupUnstartedWorkspace(workspace, dependencies = {}) {
 var import_node_fs15 = __toESM(require("node:fs"), 1);
 var import_node_os8 = __toESM(require("node:os"), 1);
 var import_node_path18 = __toESM(require("node:path"), 1);
-var import_node_child_process12 = require("node:child_process");
+var import_node_child_process13 = require("node:child_process");
 var TASK_CLAUDE_VERSION = "2.1.294";
-function assertClaudeTaskCapabilities({ binaryPath, profile }, { spawnSyncImpl = import_node_child_process12.spawnSync, helperPathImpl = auditHelperPath } = {}) {
+function assertClaudeTaskCapabilities({ binaryPath, profile }, { spawnSyncImpl = import_node_child_process13.spawnSync, helperPathImpl = auditHelperPath } = {}) {
   const helper = helperPathImpl();
   if (!profile.account || profile.access_mode !== "trusted" && profile.network !== "disabled") throw new Error("Claude task requires an explicit account and disabled tool network");
   for (const policy of [
@@ -20595,7 +20598,7 @@ async function main() {
     capsuleRecord(import_node_path20.default.join(directory, "result.json"), { error: String(error.message).slice(0, 2048) });
   } finally {
     clearInterval(monitor);
-    if (creatorLost) (0, import_node_child_process13.spawnSync)("/bin/launchctl", ["bootout", `gui/${process.getuid()}/${input.label}`], { timeout: 1e4, stdio: "ignore" });
+    if (creatorLost) (0, import_node_child_process14.spawnSync)("/bin/launchctl", ["bootout", `gui/${process.getuid()}/${input.label}`], { timeout: 1e4, stdio: "ignore" });
   }
 }
 main().catch((error) => {

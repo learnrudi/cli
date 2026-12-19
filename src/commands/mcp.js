@@ -16,7 +16,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { spawn } from 'child_process';
 import { PATHS } from '@learnrudi/env';
-import { getSecret, getAllSecrets } from '@learnrudi/secrets';
+import { resolveStackSecret } from '@learnrudi/secrets';
 
 /**
  * Get the bundled runtime binary path
@@ -92,13 +92,13 @@ function getRequiredSecrets(manifest) {
 /**
  * Build environment with secrets
  */
-async function buildEnv(manifest) {
+async function buildEnv(manifest, stackName) {
   const env = { ...process.env };
   const requiredSecrets = getRequiredSecrets(manifest);
   const missing = [];
 
   for (const secret of requiredSecrets) {
-    const value = await getSecret(secret.name);
+    const value = await resolveStackSecret(secret.name, stackName);
     if (value) {
       env[secret.name] = value;
     } else if (secret.required) {
@@ -143,7 +143,7 @@ export async function cmdMcp(args, flags) {
   }
 
   // Build environment with secrets
-  const { env, missing } = await buildEnv(manifest);
+  const { env, missing } = await buildEnv(manifest, stackName);
 
   if (missing.length > 0 && !flags.force) {
     console.error(`Missing required secrets for ${stackName}:`);

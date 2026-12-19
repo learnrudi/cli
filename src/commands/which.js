@@ -299,7 +299,7 @@ export async function checkAuth(stackPath, runtime, options = {}) {
       const required = typeof secret !== 'object' || secret === null || secret.required !== false;
       if (required) requiredCount += 1;
 
-      const storedCredentialPresent = await hasSecret(name);
+      const storedCredentialPresent = await hasSecret(name, stackName);
       const localEnvCredentialPresent = envCredentialNames.has(name);
       if (storedCredentialPresent || localEnvCredentialPresent) {
         presentCount += 1;

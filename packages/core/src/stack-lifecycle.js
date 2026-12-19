@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { getSecret } from '@learnrudi/secrets';
+import { hasSecret } from '@learnrudi/secrets';
 import { discoverStackTools, TOOL_INDEX_PATH } from './tool-index.js';
 
 /**
@@ -161,7 +161,7 @@ export async function checkSecretsReady(stackId, stackConfig) {
 
     for (const entry of secrets) {
       // Normalize entry to { name, required }
-      const secretName = typeof entry === 'string' ? entry : entry.name;
+      const secretName = typeof entry === 'string' ? entry : entry.name || entry.key;
       const required = typeof entry === 'string' ? true : entry.required !== false;
 
       if (!required) {
@@ -169,9 +169,7 @@ export async function checkSecretsReady(stackId, stackConfig) {
       }
 
       checked++;
-      const value = await getSecret(secretName);
-
-      if (!value || value.trim() === '') {
+      if (!await hasSecret(secretName, stackId)) {
         missing.push(secretName);
       }
     }

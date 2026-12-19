@@ -118,7 +118,9 @@ function getStackSecrets(stackConfig) {
     const required = typeof secretDef === 'object' ? secretDef.required !== false : true;
     if (!name) continue;
 
-    if (allSecrets[name] && allSecrets[name].trim() !== '') {
+    // Tool discovery must never unlock a vault or forward a reference.
+    if (allSecrets[name]?.provider === '1password') continue;
+    if (typeof allSecrets[name] === 'string' && allSecrets[name].trim() !== '') {
       secrets[name] = allSecrets[name];
     } else if (required) {
       missing.push(name);

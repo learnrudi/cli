@@ -1,13 +1,14 @@
 /**
  * Secrets command - manage secrets in secure storage
  *
- * Uses macOS Keychain when available, falls back to encrypted JSON.
+ * Stores local values and scoped 1Password references in a restricted JSON file.
  * Secrets are used by `rudi mcp` to inject env vars at runtime.
  */
 
 import readline from 'readline';
 import {
   getSecret,
+  linkOnePassword,
   setSecret,
   removeSecret,
   listSecrets,
@@ -20,6 +21,11 @@ export async function cmdSecrets(args, flags) {
   const subcommand = args[0];
 
   switch (subcommand) {
+    case 'link':
+      linkOnePassword(args[1], args[2], args[3], flags.force === true);
+      console.log('Linked 1Password reference');
+      break;
+
     case 'set':
       await secretsSet(args.slice(1), flags);
       break;
@@ -48,6 +54,7 @@ export async function cmdSecrets(args, flags) {
 rudi secrets - Manage secrets (stored in ${getStorageInfo().backend})
 
 COMMANDS
+  link <stack> <name> <op://vault/item/field>   Bind a 1Password reference
   set <name>       Set a secret (prompts for value securely)
   get <name>       Get a secret value (for scripts)
   list             List configured secrets (values masked)
@@ -60,8 +67,7 @@ EXAMPLES
   rudi secrets remove GITHUB_TOKEN
 
 SECURITY
-  Secrets are stored in macOS Keychain when available.
-  Fallback uses encrypted JSON at ~/.rudi/secrets.json
+  Local values and references use secrets.json (0600). Only stack launches resolve links.
 `);
   }
 }

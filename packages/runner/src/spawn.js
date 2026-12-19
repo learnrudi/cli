@@ -114,7 +114,7 @@ export async function runStack(id, options = {}) {
   const { command, args } = resolveCommandFromManifest(manifest, packagePath);
 
   // Get secrets
-  const secrets = await getSecrets(manifest.requires?.secrets || []);
+  const secrets = await getSecrets(manifest.requires?.secrets || [], id);
 
   // Build environment
   const runEnv = buildStackRunEnv({
