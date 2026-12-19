@@ -13848,7 +13848,7 @@ async function resolveStackSecret(name, stackId, { discovery = false } = {}) {
   validateLink(entry.stack, name, entry.reference);
   try {
     const { stdout } = await runOp("op", ["read", "--no-newline", entry.reference], {
-      timeout: 2e4,
+      timeout: 6e4,
       killSignal: "SIGKILL",
       maxBuffer: 65536,
       windowsHide: true

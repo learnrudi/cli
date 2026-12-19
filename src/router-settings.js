@@ -67,3 +67,11 @@ export function loadRouterSettings(rudiHome) {
   }
   return settings.stacks;
 }
+
+export function toolTimeoutMs(stackId, toolName, overrides) {
+  if (overrides && Object.hasOwn(overrides, toolName)) return overrides[toolName];
+  // Leave time for the stack to return its own bounded timeout response.
+  if (stackId === 'stack:1password') return 65_000;
+  if (stackId === 'stack:speech-generator' && toolName === 'generate_speech') return 150_000;
+  return 30_000;
+}

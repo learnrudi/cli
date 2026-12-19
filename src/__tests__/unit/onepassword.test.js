@@ -147,3 +147,32 @@ test('live router discovery never unlocks a linked credential', async t => {
   assert.equal(fs.existsSync(path.join(home, 'log')), false);
   assert.deepEqual(JSON.parse(result).result.tools, []);
 });
+
+test('linked credential reads give the approval dialog 60 seconds', t => {
+  const { link, run } = fixture(t);
+  assert.equal(link().status, 0);
+  const probe = run('--input-type=module', '-e', `
+    import cp from 'node:child_process';
+    import { syncBuiltinESMExports } from 'node:module';
+    import { promisify } from 'node:util';
+    cp.execFile = () => {};
+    cp.execFile[promisify.custom] = async (bin, args, options) => {
+      if (bin === 'op' && args[0] === 'read') console.log(options.timeout);
+      return { stdout: 'synthetic' };
+    };
+    syncBuiltinESMExports();
+    const { resolveStackSecret } = await import('@learnrudi/secrets');
+    await resolveStackSecret('DEMO_KEY', 'stack:demo');
+  `);
+  assert.equal(probe.status, 0, probe.stderr);
+  assert.equal(probe.stdout.trim(), '60000');
+});
+
+test('router allows time for a 60-second approval and preserves explicit limits', async () => {
+  const { toolTimeoutMs } = await import('../../router-settings.js');
+  const stack = 'stack:1password';
+  assert.equal(toolTimeoutMs(stack, 'onepassword_status'), 65000);
+  assert.equal(toolTimeoutMs(stack, 'onepassword_item_search', { onepassword_item_search: 80000 }), 80000);
+  assert.equal(toolTimeoutMs('stack:other', 'onepassword_status'), 30000);
+  assert.equal(toolTimeoutMs('stack:speech-generator', 'generate_speech'), 150000);
+});

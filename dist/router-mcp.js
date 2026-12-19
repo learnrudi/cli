@@ -94,7 +94,7 @@ async function resolveStackSecret(name, stackId, { discovery = false } = {}) {
   validateLink(entry.stack, name, entry.reference);
   try {
     const { stdout } = await runOp("op", ["read", "--no-newline", entry.reference], {
-      timeout: 2e4,
+      timeout: 6e4,
       killSignal: "SIGKILL",
       maxBuffer: 65536,
       windowsHide: true
@@ -336,6 +336,12 @@ function loadRouterSettings(rudiHome) {
   }
   return settings.stacks;
 }
+function toolTimeoutMs(stackId, toolName, overrides) {
+  if (overrides && Object.hasOwn(overrides, toolName)) return overrides[toolName];
+  if (stackId === "stack:1password") return 65e3;
+  if (stackId === "stack:speech-generator" && toolName === "generate_speech") return 15e4;
+  return 3e4;
+}
 
 // src/router-results.js
 import fs3 from "node:fs";
@@ -377,7 +383,6 @@ var RUDI_HOME2 = process.env.RUDI_HOME || path5.join(os2.homedir(), ".rudi");
 var RUDI_JSON_PATH = path5.join(RUDI_HOME2, "rudi.json");
 var TOOL_INDEX_PATH = path5.join(RUDI_HOME2, "cache", "tool-index.json");
 var REQUEST_TIMEOUT_MS = 3e4;
-var SPEECH_TIMEOUT_MS = 15e4;
 var MAX_OUTSTANDING_REQUESTS = 128;
 var PROTOCOL_VERSION = "2024-11-05";
 var DEFAULT_IDLE_TTL_MS = 10 * 60 * 1e3;
@@ -774,8 +779,7 @@ async function executeStackTool({ stackId, toolName, arguments: arguments_ }) {
   }
   const server = await getOrSpawnServer(stackId);
   await initializeStack(server, stackId);
-  const deadlines = routerSettings[stackId]?.toolTimeoutMs;
-  const timeoutMs = deadlines && Object.hasOwn(deadlines, toolName) ? deadlines[toolName] : stackId === "stack:speech-generator" && toolName === "generate_speech" ? SPEECH_TIMEOUT_MS : REQUEST_TIMEOUT_MS;
+  const timeoutMs = toolTimeoutMs(stackId, toolName, routerSettings[stackId]?.toolTimeoutMs);
   const response = await sendToStack(server, {
     jsonrpc: "2.0",
     id: `call-${Date.now()}-${Math.random().toString(36).slice(2)}`,

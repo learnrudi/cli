@@ -568,7 +568,8 @@ Keep credentials in the secret store; do not put them in `env`.
 
 `toolTimeoutMs` uses the stack's original tool name and accepts integer
 milliseconds from 1 through 900000 (15 minutes). Speech `generate_speech` defaults
-to 150 seconds, allowing its 120-second provider budget plus overhead. Other
+to 150 seconds, allowing its 120-second provider budget plus overhead.
+1Password tools default to 65 seconds for a 60-second approval window plus response time. Other
 unconfigured calls, initialization, and discovery keep the 30-second deadline.
 Explicit settings override these defaults. Choose a deadline covering the tool's
 own processing budget; for local audio this includes probing, conversion, and
