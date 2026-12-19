@@ -72,6 +72,8 @@ test('external Claude skill discovery preserves RUDI precedence', () => {
   fs.mkdirSync(rudiSkillsDir, { recursive: true });
   fs.writeFileSync(path.join(rudiSkillsDir, 'grill-with-docs.md'), '---\nname: grill-with-docs\n---\n');
   fs.writeFileSync(path.join(claudeSkillsDir, 'grill-with-docs', 'SKILL.md'), '---\nname: grill-with-docs\n---\n');
+  fs.writeFileSync(path.join(claudeSkillsDir, 'AGENTS.md'), '# Host instructions');
+  fs.writeFileSync(path.join(rudiSkillsDir, 'AGENTS.md'), '# Package instructions');
   fs.writeFileSync(path.join(claudeSkillsDir, 'pdf', 'SKILL.md'), '---\nname: pdf\n---\n');
 
   try {

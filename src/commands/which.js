@@ -9,10 +9,10 @@
 
 import * as fs from 'fs/promises';
 import * as path from 'path';
-import { listInstalled } from '@learnrudi/core';
+import { listInventory } from '../native-skills/inventory.js';
 import { PATHS } from '@learnrudi/env';
 import { hasSecret as defaultHasSecret } from '@learnrudi/secrets';
-import { formatOperatorSkillLine, formatRelatedSkillsLine } from './related-skills.js';
+import { formatLocalSkillsLine, formatOperatorSkillLine, formatRelatedSkillsLine } from './related-skills.js';
 import { runCommand as defaultRunCommand } from '../utils/subprocess.js';
 
 export async function cmdWhich(args, flags) {
@@ -26,7 +26,7 @@ export async function cmdWhich(args, flags) {
 
   try {
     // Get all installed stacks
-    const packages = await listInstalled('stack');
+    const packages = await listInventory('stack');
 
     // Find stack by ID or name (handle both "google-workspace" and "stack:google-workspace")
     const stack = packages.find(p => {
@@ -78,6 +78,8 @@ export async function cmdWhich(args, flags) {
     if (relatedSkillsLine) {
       console.log(relatedSkillsLine);
     }
+    const localSkillsLine = formatLocalSkillsLine(stack);
+    if (localSkillsLine) console.log(localSkillsLine);
     console.log('');
 
     console.log(`Runtime:    ${runtimeInfo.runtime || 'unknown'}`);

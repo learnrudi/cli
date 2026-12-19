@@ -275,3 +275,31 @@ The link saves the provider, target stack and reference in the active RUDI home'
 Only `secrets link` creates a binding. `secrets set` saves a literal. Listing and readiness checks do not verify live access. `secrets get` exits with status 1 for links. Stack launch via the router, direct MCP, runner and OAuth resolves declared links via `op read --no-newline`. A wrong stack, failed lookup, empty value, NUL, timeout (60 seconds per reference) or oversized output (64 KiB) stops launch. The target receives a plaintext environment variable and must protect its own logs, outputs and children. This is a trusted local process boundary. It does not isolate malicious software or override ordinary inherited environment access.
 
 Tool indexing omits linked values. Stacks must support discovery before authentication. Use the cache for linked stacks. Restart the router after rotating or removing links to replace pooled processes. Agent host credentials are separate. Optional metadata discovery uses `rudi install stack:1password` with a registry that includes the stack, operator and `binary:op`. No discovery package is needed to resolve links.
+
+## Local skill links
+
+Use the optional `$RUDI_HOME/skill-links.json` (default `~/.rudi/skill-links.json`)
+to associate installed skills with stacks on this machine. Keep private names
+out of registry manifests. For example, a locally installed review workflow
+can appear alongside two stacks.
+
+```json
+{
+  "schemaVersion": 1,
+  "skills": {
+    "skill:document-review": ["stack:ms-office", "stack:web-export"]
+  }
+}
+```
+
+Use package IDs for configured aliases. Each list contains unique stack IDs.
+The CLI ignores links with a missing endpoint and rejects malformed settings.
+The file must be a regular file of at most 1 MiB, with no symlink redirection.
+
+- `rudi list skills --json` shows local links under `related.stacks`.
+- `rudi list stacks --json` includes these IDs in `related.skills` and identifies
+  the local additions in `related.localSkills`.
+- `rudi which web-export` labels local additions separately from registry companions.
+
+These links leave operator selection, required dependencies, installation,
+updates and native sync unchanged. Removing a link only changes discovery.

@@ -77,7 +77,17 @@ export function buildRelatedSkillUpdatePlan(resolved, installedPackages = []) {
 export function formatRelatedSkillsLine(pkg, options = {}) {
   const { label = 'Related skills' } = options;
   const operatorSkill = getOperatorSkillId(pkg);
-  const ids = getRelatedSkillIds(pkg).filter((id) => id !== operatorSkill);
+  const local = new Set(localSkillIds(pkg));
+  const ids = getRelatedSkillIds(pkg).filter(id => id !== operatorSkill && !local.has(id));
   if (ids.length === 0) return null;
   return `${label}: ${ids.join(', ')}`;
+}
+
+function localSkillIds(pkg) {
+  return Array.isArray(pkg?.related?.localSkills) ? pkg.related.localSkills : [];
+}
+
+export function formatLocalSkillsLine(pkg) {
+  const ids = localSkillIds(pkg);
+  return ids.length ? `Local skills: ${ids.join(', ')}` : null;
 }
