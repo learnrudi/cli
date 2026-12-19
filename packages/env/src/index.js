@@ -458,7 +458,7 @@ function readSkillCandidates(root) {
   for (const entry of fs.readdirSync(root.path, { withFileTypes: true })) {
     if (entry.name.startsWith('.')) continue;
 
-    if (entry.isFile() && entry.name.endsWith('.md')) {
+    if (entry.isFile() && entry.name.endsWith('.md') && entry.name !== 'AGENTS.md') {
       const name = entry.name.replace(/\.md$/, '');
       const filePath = path.join(root.path, entry.name);
       candidates.push({

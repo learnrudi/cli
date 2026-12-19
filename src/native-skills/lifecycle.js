@@ -143,10 +143,13 @@ export function getNativeSkillReceiptRoot(options = {}) {
   return path.join(rudiHome, 'state', 'native-skills');
 }
 
-async function nativeSkillRule(host, skill, options) {
-  assertSupportedHost(host);
-  normalizeNativeSkillName(skill);
-  const policyPath = path.join(path.dirname(path.dirname(getNativeSkillReceiptRoot(options))), 'native-skills.json');
+// Private discovery metadata uses the same file boundary as native sync.
+export async function readSkillSettings(filename, options = {}) {
+  if (!['native-skills.json', 'skill-links.json'].includes(filename)) {
+    throw new Error('Unknown skill settings file');
+  }
+  const home = path.dirname(path.dirname(getNativeSkillReceiptRoot(options)));
+  const policyPath = path.join(home, filename);
   await assertNoSymlinkPathComponents(policyPath, 'Native skill policy path', { allowMissingTail: true });
   let content;
   try {
@@ -155,11 +158,25 @@ async function nativeSkillRule(host, skill, options) {
     if (stat.size > 1024 * 1024) throw new Error('Native skill policy exceeds 1 MiB');
     content = await fsp.readFile(policyPath, 'utf8');
   } catch (error) {
-    if (error.code === 'ENOENT') return { name: normalizeNativeSkillName(skill), allowed: true };
+    if (error.code === 'ENOENT') return undefined;
     throw error;
   }
-  const policy = validateNativeSkillPolicy(JSON.parse(content));
-  return resolveNativeSkillRule(policy, skill.id, host);
+  try {
+    return JSON.parse(content);
+  } catch {
+    throw new Error(`Invalid JSON in ${filename}`);
+  }
+}
+
+export async function readNativeSkillPolicy(options = {}) {
+  const value = await readSkillSettings('native-skills.json', options);
+  return value === undefined ? { schemaVersion: 1, skills: {} } : validateNativeSkillPolicy(value);
+}
+
+async function nativeSkillRule(host, skill, options) {
+  assertSupportedHost(host);
+  normalizeNativeSkillName(skill);
+  return resolveNativeSkillRule(await readNativeSkillPolicy(options), skill.id, host);
 }
 
 export function configuredNativeSkillHosts(installedAgents = []) {

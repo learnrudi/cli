@@ -723,6 +723,15 @@ folder, return `backupPath` in the install result and print it during updates.
 This preserves late writes through already-open files. Reconcile these backups
 before any separately authorized cleanup; the updater never deletes them automatically.
 
+Skill discovery skips root `AGENTS.md` instructions. In `rudi list` and
+`rudi skills`, a Claude alias configured in `native-skills.json` appears as
+`nativeAlias` on its installed RUDI package. Unowned, excluded and conflicting
+entries stay visible. This grouping leaves host files and sync ownership intact.
+
+For private workflows, [local skill links](docs/cli-layout-and-installation.md#local-skill-links)
+add discovery to `rudi list` and `rudi which`. Only registry companions participate
+in `--with-related-skills` installation.
+
 Same-ID loose-file/folder collisions are explicit errors for path resolution
 and native sync; `rudi list skills` exposes their paths for reconciliation.
 If a concurrent edit prevents rollback, preserve the reported transaction

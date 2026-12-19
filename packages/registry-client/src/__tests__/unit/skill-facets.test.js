@@ -34,9 +34,11 @@ function search(query, options, cliArgs) {
     `, query, JSON.stringify(options)];
     const output = execFileSync(process.execPath, commandArgs, {
       cwd: repoRoot, encoding: 'utf8',
-      env: { ...process.env, RUDI_HOME: path.join(root, 'home'),
+      env: { ...process.env, HOME: root, RUDI_HOME: path.join(root, 'home'),
         USE_LOCAL_REGISTRY: 'true', RUDI_REGISTRY_ROOT: root },
     });
+    assert.ok(fs.existsSync(path.join(root, 'home/cache/registry.json')), 'search caches under RUDI_HOME');
+    assert.ok(!fs.existsSync(path.join(root, '.rudi/cache/registry.json')), 'search leaves the default home alone');
     return JSON.parse(output);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });

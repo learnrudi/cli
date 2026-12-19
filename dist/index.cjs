@@ -235,7 +235,7 @@ function readSkillCandidates(root) {
   const candidates = [];
   for (const entry of import_fs.default.readdirSync(root.path, { withFileTypes: true })) {
     if (entry.name.startsWith(".")) continue;
-    if (entry.isFile() && entry.name.endsWith(".md")) {
+    if (entry.isFile() && entry.name.endsWith(".md") && entry.name !== "AGENTS.md") {
       const name = entry.name.replace(/\.md$/, "");
       const filePath = import_path.default.join(root.path, entry.name);
       candidates.push({
@@ -435,56 +435,6 @@ var init_src = __esm({
   }
 });
 
-// node_modules/.pnpm/@learnrudi+env@1.0.0/node_modules/@learnrudi/env/src/index.js
-function getPlatformArch2() {
-  const platform = import_os2.default.platform();
-  const arch = import_os2.default.arch();
-  const normalizedArch = arch === "x64" ? "x64" : arch === "arm64" ? "arm64" : arch;
-  return `${platform}-${normalizedArch}`;
-}
-var import_path2, import_os2, RUDI_HOME2, PATHS2;
-var init_src2 = __esm({
-  "node_modules/.pnpm/@learnrudi+env@1.0.0/node_modules/@learnrudi/env/src/index.js"() {
-    import_path2 = __toESM(require("path"), 1);
-    import_os2 = __toESM(require("os"), 1);
-    RUDI_HOME2 = import_path2.default.join(import_os2.default.homedir(), ".rudi");
-    PATHS2 = {
-      // Root
-      home: RUDI_HOME2,
-      // Installed packages - shared with Studio for unified discovery
-      packages: import_path2.default.join(RUDI_HOME2, "packages"),
-      stacks: import_path2.default.join(RUDI_HOME2, "stacks"),
-      // Shared with Studio
-      prompts: import_path2.default.join(RUDI_HOME2, "prompts"),
-      // Shared with Studio
-      // Runtimes (interpreters: node, python, deno, bun)
-      runtimes: import_path2.default.join(RUDI_HOME2, "runtimes"),
-      // Binaries (utility CLIs: ffmpeg, imagemagick, ripgrep, etc.)
-      binaries: import_path2.default.join(RUDI_HOME2, "binaries"),
-      // Agents (AI CLI tools: claude, codex, gemini, copilot, ollama)
-      agents: import_path2.default.join(RUDI_HOME2, "agents"),
-      // Runtime binaries (content-addressed)
-      store: import_path2.default.join(RUDI_HOME2, "store"),
-      // Shims (symlinks to store/)
-      bins: import_path2.default.join(RUDI_HOME2, "bins"),
-      // Lockfiles
-      locks: import_path2.default.join(RUDI_HOME2, "locks"),
-      // Secrets (OS Keychain preferred, encrypted file fallback)
-      vault: import_path2.default.join(RUDI_HOME2, "vault"),
-      // Database (shared with Studio)
-      db: RUDI_HOME2,
-      dbFile: import_path2.default.join(RUDI_HOME2, "rudi.db"),
-      // Cache
-      cache: import_path2.default.join(RUDI_HOME2, "cache"),
-      registryCache: import_path2.default.join(RUDI_HOME2, "cache", "registry.json"),
-      // Config
-      config: import_path2.default.join(RUDI_HOME2, "config.json"),
-      // Logs
-      logs: import_path2.default.join(RUDI_HOME2, "logs")
-    };
-  }
-});
-
 // packages/registry-client/src/registry-contract.js
 function asObject(value, label) {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
@@ -671,9 +621,9 @@ function resolveRegistryPackageForPlatform(value, platformArch) {
   if (!pkg.delivery || !pkg.install?.source) {
     return pkg;
   }
-  const os19 = platformArch.slice(0, platformArch.lastIndexOf("-"));
+  const os18 = platformArch.slice(0, platformArch.lastIndexOf("-"));
   const platforms = pkg.install.platforms || {};
-  const platformKey = [platformArch, os19, "default"].find((key) => platforms[key]);
+  const platformKey = [platformArch, os18, "default"].find((key) => platforms[key]);
   const platform = platformKey ? platforms[platformKey] : void 0;
   const install = {
     ...pkg.install,
@@ -688,7 +638,7 @@ function resolveRegistryPackageForPlatform(value, platformArch) {
     _resolved: {
       platform,
       platformKey,
-      keysTried: [platformArch, os19, "default"]
+      keysTried: [platformArch, os18, "default"]
     }
   });
   if (install.source === "download") {
@@ -1294,12 +1244,12 @@ function installRawBinaryDownload(downloadPath, destPath, binaryName, options = 
   const source = assertCommandArg(downloadPath, "raw binary download path");
   const destinationRoot = assertCommandArg(destPath, "raw binary destination");
   const rawName = assertCommandArg(binaryName, "raw binary name").replaceAll("\\", "/");
-  const finalName = import_path3.default.posix.basename(rawName);
+  const finalName = import_path2.default.posix.basename(rawName);
   if (!finalName || finalName === "." || finalName === "..") {
     throw new Error(`Invalid raw binary name: ${binaryName}`);
   }
   import_fs2.default.mkdirSync(destinationRoot, { recursive: true });
-  const finalPath = import_path3.default.join(destinationRoot, finalName);
+  const finalPath = import_path2.default.join(destinationRoot, finalName);
   import_fs2.default.copyFileSync(source, finalPath);
   if (options.chmod !== false) {
     import_fs2.default.chmodSync(finalPath, 493);
@@ -1318,11 +1268,11 @@ function createCurlDownloadCommand(url, destPath) {
 }
 function getRegistryRootCandidates(startDir) {
   const roots2 = [];
-  let current = import_path3.default.resolve(startDir);
+  let current = import_path2.default.resolve(startDir);
   while (true) {
-    roots2.push(import_path3.default.join(current, "registry"));
-    roots2.push(import_path3.default.join(current, "apps", "registry"));
-    const parent = import_path3.default.dirname(current);
+    roots2.push(import_path2.default.join(current, "registry"));
+    roots2.push(import_path2.default.join(current, "apps", "registry"));
+    const parent = import_path2.default.dirname(current);
     if (parent === current) {
       return roots2;
     }
@@ -1337,20 +1287,20 @@ function getLocalRegistryRoots() {
   const workspaceRoot = process.env.RUDI_WORKSPACE_ROOT;
   const roots2 = [
     process.env.RUDI_REGISTRY_ROOT,
-    workspaceRoot ? import_path3.default.join(workspaceRoot, "apps", "registry") : null,
+    workspaceRoot ? import_path2.default.join(workspaceRoot, "apps", "registry") : null,
     ...getRegistryRootCandidates(cwd)
   ].filter(Boolean);
-  return [...new Set(roots2.map((registryPath) => import_path3.default.resolve(registryPath)))];
+  return [...new Set(roots2.map((registryPath) => import_path2.default.resolve(registryPath)))];
 }
 function getLocalRegistryPaths() {
-  return getLocalRegistryRoots().map((registryRoot) => import_path3.default.join(registryRoot, "index.json"));
+  return getLocalRegistryRoots().map((registryRoot) => import_path2.default.join(registryRoot, "index.json"));
 }
 function getLocalRegistrySource(registryPath) {
   if (process.env.USE_LOCAL_REGISTRY !== "true") {
     return null;
   }
   for (const registryRoot of getLocalRegistryRoots()) {
-    const localPath = import_path3.default.join(registryRoot, registryPath);
+    const localPath = import_path2.default.join(registryRoot, registryPath);
     if (import_fs2.default.existsSync(localPath)) {
       return localPath;
     }
@@ -1358,8 +1308,8 @@ function getLocalRegistrySource(registryPath) {
   return null;
 }
 function shouldCopyLocalRegistryFile(sourcePath) {
-  const name = import_path3.default.basename(sourcePath);
-  const segments = sourcePath.split(import_path3.default.sep);
+  const name = import_path2.default.basename(sourcePath);
+  const segments = sourcePath.split(import_path2.default.sep);
   if (segments.includes("composer") && segments.includes("public") && segments.includes("media")) {
     return false;
   }
@@ -1384,13 +1334,13 @@ function copyLocalRegistrySource(sourcePath, destPath, onProgress) {
       recursive: true,
       filter: shouldCopyLocalRegistryFile
     });
-    if (import_fs2.default.existsSync(import_path3.default.join(destPath, "manifest.json"))) {
+    if (import_fs2.default.existsSync(import_path2.default.join(destPath, "manifest.json"))) {
       installCanonicalStackManifest(destPath);
     }
     onProgress?.({ phase: "downloading", source: "local", directory: sourcePath });
     return;
   }
-  const destDir = import_path3.default.dirname(destPath);
+  const destDir = import_path2.default.dirname(destPath);
   if (!import_fs2.default.existsSync(destDir)) {
     import_fs2.default.mkdirSync(destDir, { recursive: true });
   }
@@ -1399,10 +1349,10 @@ function copyLocalRegistrySource(sourcePath, destPath, onProgress) {
 }
 function installCanonicalStackManifest(destPath, manifest = null) {
   const canonicalManifest = manifest || JSON.parse(
-    import_fs2.default.readFileSync(import_path3.default.join(destPath, "manifest.json"), "utf-8")
+    import_fs2.default.readFileSync(import_path2.default.join(destPath, "manifest.json"), "utf-8")
   );
   const normalized = normalizeRegistryPackage(canonicalManifest, "stack");
-  import_fs2.default.writeFileSync(import_path3.default.join(destPath, "manifest.json"), JSON.stringify(normalized, null, 2));
+  import_fs2.default.writeFileSync(import_path2.default.join(destPath, "manifest.json"), JSON.stringify(normalized, null, 2));
   return normalized;
 }
 async function fetchIndex(options = {}) {
@@ -1465,7 +1415,7 @@ async function fetchRemoteRegistryIndex(url) {
   return index;
 }
 function getCachedIndex({ allowExpired = false } = {}) {
-  const cachePath = PATHS2.registryCache;
+  const cachePath = PATHS.registryCache;
   if (!import_fs2.default.existsSync(cachePath)) {
     return null;
   }
@@ -1491,15 +1441,15 @@ function getAvailableRegistryIndex() {
   }
 }
 function cacheIndex(index) {
-  const cachePath = PATHS2.registryCache;
-  const cacheDir = import_path3.default.dirname(cachePath);
+  const cachePath = PATHS.registryCache;
+  const cacheDir = import_path2.default.dirname(cachePath);
   if (!import_fs2.default.existsSync(cacheDir)) {
     import_fs2.default.mkdirSync(cacheDir, { recursive: true });
   }
   import_fs2.default.writeFileSync(cachePath, JSON.stringify(index, null, 2));
 }
 function getCacheMtime() {
-  const cachePath = PATHS2.registryCache;
+  const cachePath = PATHS.registryCache;
   if (!import_fs2.default.existsSync(cachePath)) {
     return null;
   }
@@ -1524,8 +1474,8 @@ function getLocalIndex() {
   return null;
 }
 function clearCache() {
-  if (import_fs2.default.existsSync(PATHS2.registryCache)) {
-    import_fs2.default.unlinkSync(PATHS2.registryCache);
+  if (import_fs2.default.existsSync(PATHS.registryCache)) {
+    import_fs2.default.unlinkSync(PATHS.registryCache);
   }
 }
 async function searchPackages(query, options = {}) {
@@ -1570,11 +1520,11 @@ async function getManifest(pkg) {
   }
   if (process.env.USE_LOCAL_REGISTRY === "true") {
     const localPaths = getLocalRegistryRoots().map((registryRoot) => {
-      return import_path3.default.join(registryRoot, manifestPath);
+      return import_path2.default.join(registryRoot, manifestPath);
     });
     for (const localPath of localPaths) {
       if (import_fs2.default.existsSync(localPath)) {
-        const candidates = import_fs2.default.statSync(localPath).isDirectory() ? [import_path3.default.join(localPath, "manifest.json")] : [localPath];
+        const candidates = import_fs2.default.statSync(localPath).isDirectory() ? [import_path2.default.join(localPath, "manifest.json")] : [localPath];
         for (const filePath of candidates) {
           if (!import_fs2.default.existsSync(filePath)) continue;
           try {
@@ -1625,19 +1575,19 @@ function resolvedBinEntries(bins, packageId) {
     throw new Error(`[${packageId}] download package requires at least one binary`);
   }
   for (const entry of entries) {
-    if (typeof entry.name !== "string" || !entry.name || import_path3.default.basename(entry.name) !== entry.name || typeof entry.path !== "string" || !entry.path || entry.path.includes("\0") || entry.path.replaceAll("\\", "/").split("/").some((segment) => segment === "..")) {
+    if (typeof entry.name !== "string" || !entry.name || import_path2.default.basename(entry.name) !== entry.name || typeof entry.path !== "string" || !entry.path || entry.path.includes("\0") || entry.path.replaceAll("\\", "/").split("/").some((segment) => segment === "..")) {
       throw new Error(`[${packageId}] invalid binary path`);
     }
   }
   return entries;
 }
 function validateRuntimeBinary(root, relativePath, packageId) {
-  const binaryPath = import_path3.default.join(root, relativePath);
+  const binaryPath = import_path2.default.join(root, relativePath);
   if (!import_fs2.default.existsSync(binaryPath)) {
     throw new Error(`[${packageId}] extracted runtime binary not found: ${relativePath}`);
   }
-  const relative4 = import_path3.default.relative(import_fs2.default.realpathSync(root), import_fs2.default.realpathSync(binaryPath));
-  if (!relative4 || relative4 === ".." || relative4.startsWith(`..${import_path3.default.sep}`) || import_path3.default.isAbsolute(relative4)) {
+  const relative4 = import_path2.default.relative(import_fs2.default.realpathSync(root), import_fs2.default.realpathSync(binaryPath));
+  if (!relative4 || relative4 === ".." || relative4.startsWith(`..${import_path2.default.sep}`) || import_path2.default.isAbsolute(relative4)) {
     throw new Error(`[${packageId}] runtime binary escapes its installation: ${relativePath}`);
   }
   if (!import_fs2.default.statSync(binaryPath).isFile()) {
@@ -1666,10 +1616,10 @@ async function downloadResolvedPackage(pkg, destPath, options = {}) {
     throw new Error(`[${pkg.id}] unsupported extract type: ${extractType}`);
   }
   const bins = resolvedBinEntries(pkg.bins, pkg.id);
-  const cacheDir = import_path3.default.join(PATHS2.cache, "downloads");
+  const cacheDir = import_path2.default.join(PATHS.cache, "downloads");
   import_fs2.default.mkdirSync(cacheDir, { recursive: true });
   const safeId = String(pkg.id).replace(/[^a-zA-Z0-9._-]/g, "-");
-  const tempFile = import_path3.default.join(cacheDir, `${safeId}-${import_crypto.default.randomUUID()}.download`);
+  const tempFile = import_path2.default.join(cacheDir, `${safeId}-${import_crypto.default.randomUUID()}.download`);
   let destinationPrepared = false;
   let stagingPath = null;
   let backupPath = null;
@@ -1690,8 +1640,8 @@ async function downloadResolvedPackage(pkg, destPath, options = {}) {
       throw new Error(`Checksum mismatch for ${pkg.id}`);
     }
     if (pkg.kind === "runtime") {
-      import_fs2.default.mkdirSync(import_path3.default.dirname(destPath), { recursive: true });
-      stagingPath = import_fs2.default.mkdtempSync(import_path3.default.join(import_path3.default.dirname(destPath), `.${import_path3.default.basename(destPath)}.install-`));
+      import_fs2.default.mkdirSync(import_path2.default.dirname(destPath), { recursive: true });
+      stagingPath = import_fs2.default.mkdtempSync(import_path2.default.join(import_path2.default.dirname(destPath), `.${import_path2.default.basename(destPath)}.install-`));
     } else {
       import_fs2.default.rmSync(destPath, { recursive: true, force: true });
       destinationPrepared = true;
@@ -1713,7 +1663,7 @@ async function downloadResolvedPackage(pkg, destPath, options = {}) {
           validateRuntimeBinary(workPath, bin.path, pkg.id);
           continue;
         }
-        const direct = import_path3.default.join(workPath, bin.name);
+        const direct = import_path2.default.join(workPath, bin.name);
         if (!import_fs2.default.existsSync(direct)) {
           await extractBinaryFromPath(workPath, bin.path, workPath);
         }
@@ -1731,7 +1681,7 @@ async function downloadResolvedPackage(pkg, destPath, options = {}) {
       version: pkg.version,
       installType: "binary",
       bins: bins.map((bin) => bin.name),
-      platformArch: getPlatformArch2(),
+      platformArch: getPlatformArch(),
       source: {
         url: parsedUrl.toString(),
         sha256: expectedHash
@@ -1739,22 +1689,22 @@ async function downloadResolvedPackage(pkg, destPath, options = {}) {
       installedAt
     };
     import_fs2.default.writeFileSync(
-      import_path3.default.join(workPath, "manifest.json"),
+      import_path2.default.join(workPath, "manifest.json"),
       JSON.stringify(manifest, null, 2),
       pkg.kind === "runtime" ? { flag: "wx" } : void 0
     );
     if (pkg.kind === "runtime") {
-      import_fs2.default.writeFileSync(import_path3.default.join(workPath, "runtime.json"), JSON.stringify({
+      import_fs2.default.writeFileSync(import_path2.default.join(workPath, "runtime.json"), JSON.stringify({
         runtime: pkg.id.replace(/^runtime:/, ""),
         version: pkg.version,
-        platformArch: getPlatformArch2(),
+        platformArch: getPlatformArch(),
         source: parsedUrl.toString(),
         downloadedAt: installedAt,
         bins: manifest.bins
       }, null, 2), { flag: "wx" });
       import_fs2.default.unlinkSync(tempFile);
       if (import_fs2.default.existsSync(destPath)) {
-        backupPath = import_path3.default.join(import_path3.default.dirname(destPath), `.${import_path3.default.basename(destPath)}.runtime-backup-${import_crypto.default.randomUUID()}`);
+        backupPath = import_path2.default.join(import_path2.default.dirname(destPath), `.${import_path2.default.basename(destPath)}.runtime-backup-${import_crypto.default.randomUUID()}`);
         import_fs2.default.renameSync(destPath, backupPath);
       }
       import_fs2.default.renameSync(stagingPath, destPath);
@@ -1785,10 +1735,10 @@ async function downloadPackage(pkg, destPath, options = {}) {
     if (pkg.kind === "stack") {
       const manifest = installCanonicalStackManifest(destPath);
       import_fs2.default.writeFileSync(
-        import_path3.default.join(destPath, "manifest.json"),
+        import_path2.default.join(destPath, "manifest.json"),
         JSON.stringify({ ...manifest, source: pkg.source }, null, 2)
       );
-    } else if (pkg.kind === "skill" && !import_fs2.default.existsSync(import_path3.default.join(destPath, "SKILL.md"))) {
+    } else if (pkg.kind === "skill" && !import_fs2.default.existsSync(import_path2.default.join(destPath, "SKILL.md"))) {
       import_fs2.default.rmSync(destPath, { recursive: true, force: true });
       throw new Error(`GitHub operator skill is missing SKILL.md: ${pkg.source.path}`);
     }
@@ -1811,7 +1761,7 @@ async function downloadPackage(pkg, destPath, options = {}) {
       throw new Error(`Failed to download ${registryPath}: HTTP ${response.status}`);
     }
     const content = await response.text();
-    const destDir = import_path3.default.dirname(destPath);
+    const destDir = import_path2.default.dirname(destPath);
     if (!import_fs2.default.existsSync(destDir)) {
       import_fs2.default.mkdirSync(destDir, { recursive: true });
     }
@@ -1835,7 +1785,7 @@ async function downloadPackage(pkg, destPath, options = {}) {
   throw new Error(`Unsupported package type: ${registryPath}`);
 }
 function assertGitHubContentName(name, registryPath) {
-  if (typeof name !== "string" || !name || name === "." || name === ".." || import_path3.default.basename(name) !== name || name.includes("\0")) {
+  if (typeof name !== "string" || !name || name === "." || name === ".." || import_path2.default.basename(name) !== name || name.includes("\0")) {
     throw new Error(`Invalid package entry in ${registryPath}`);
   }
   return name;
@@ -1874,7 +1824,7 @@ async function downloadGitHubContents(apiUrl, registryPath, destPath, onProgress
   import_fs2.default.mkdirSync(destPath, { recursive: true });
   for (const item of contents) {
     const name = assertGitHubContentName(item?.name, registryPath);
-    const destination = import_path3.default.join(destPath, name);
+    const destination = import_path2.default.join(destPath, name);
     const childRegistryPath = `${registryPath}/${name}`;
     if (item.type === "file") {
       await writeGitHubContentFile(item, destination, registryPath);
@@ -1941,7 +1891,7 @@ async function downloadStackFromGitHub(registryPath, destPath, onProgress) {
     });
     if (pkgJsonResponse.ok) {
       const pkgJson = await pkgJsonResponse.text();
-      import_fs2.default.writeFileSync(import_path3.default.join(destPath, "package.json"), pkgJson);
+      import_fs2.default.writeFileSync(import_path2.default.join(destPath, "package.json"), pkgJson);
       onProgress?.({ phase: "downloading", file: "package.json" });
     }
   }
@@ -1963,7 +1913,7 @@ async function downloadStackFromGitHub(registryPath, destPath, onProgress) {
     if (!response.ok) {
       throw new Error(`Failed to download ${registryPath}/${fileName}: HTTP ${response.status}`);
     }
-    import_fs2.default.writeFileSync(import_path3.default.join(destPath, fileName), await response.text());
+    import_fs2.default.writeFileSync(import_path2.default.join(destPath, fileName), await response.text());
     onProgress?.({ phase: "downloading", file: fileName });
   }
   const envExampleItem = existingItems.get(".env.example");
@@ -1973,7 +1923,7 @@ async function downloadStackFromGitHub(registryPath, destPath, onProgress) {
     });
     if (envResponse.ok) {
       const envContent = await envResponse.text();
-      import_fs2.default.writeFileSync(import_path3.default.join(destPath, ".env.example"), envContent);
+      import_fs2.default.writeFileSync(import_path2.default.join(destPath, ".env.example"), envContent);
     }
   }
   const tsconfigItem = existingItems.get("tsconfig.json");
@@ -1983,7 +1933,7 @@ async function downloadStackFromGitHub(registryPath, destPath, onProgress) {
     });
     if (tsconfigResponse.ok) {
       const tsconfig = await tsconfigResponse.text();
-      import_fs2.default.writeFileSync(import_path3.default.join(destPath, "tsconfig.json"), tsconfig);
+      import_fs2.default.writeFileSync(import_path2.default.join(destPath, "tsconfig.json"), tsconfig);
     }
   }
   const requirementsItem = existingItems.get("requirements.txt");
@@ -1993,7 +1943,7 @@ async function downloadStackFromGitHub(registryPath, destPath, onProgress) {
     });
     if (reqResponse.ok) {
       const requirements = await reqResponse.text();
-      import_fs2.default.writeFileSync(import_path3.default.join(destPath, "requirements.txt"), requirements);
+      import_fs2.default.writeFileSync(import_path2.default.join(destPath, "requirements.txt"), requirements);
     }
   }
   const sourceDirs = ["src", "dist", "node", "python", "lib"];
@@ -2003,7 +1953,7 @@ async function downloadStackFromGitHub(registryPath, destPath, onProgress) {
       onProgress?.({ phase: "downloading", directory: dirName });
       await downloadDirectoryFromGitHub(
         `${baseUrl}/${dirName}`,
-        import_path3.default.join(destPath, dirName),
+        import_path2.default.join(destPath, dirName),
         onProgress
       );
     }
@@ -2035,13 +1985,13 @@ async function downloadDirectoryFromGitHub(dirUrl, destDir, onProgress) {
         });
         if (fileResponse.ok) {
           const content = await fileResponse.text();
-          import_fs2.default.writeFileSync(import_path3.default.join(destDir, item.name), content);
+          import_fs2.default.writeFileSync(import_path2.default.join(destDir, item.name), content);
           onProgress?.({ phase: "downloading", file: item.name });
         }
       } else if (item.type === "dir") {
         await downloadDirectoryFromGitHub(
           item.url.replace("https://api.github.com/repos/", "https://raw.githubusercontent.com/").replace("/contents/", "/main/"),
-          import_path3.default.join(destDir, item.name),
+          import_path2.default.join(destDir, item.name),
           onProgress
         );
       }
@@ -2052,10 +2002,10 @@ async function downloadDirectoryFromGitHub(dirUrl, destDir, onProgress) {
 }
 async function downloadRuntime(runtime, version, destPath, options = {}) {
   const { onProgress } = options;
-  const platformArch = getPlatformArch2();
+  const platformArch = getPlatformArch();
   const runtimeManifest = await loadRuntimeManifest(runtime);
   const customDownload = runtimeManifest?.download?.[platformArch];
-  const tempDir = import_path3.default.join(PATHS2.cache, "downloads");
+  const tempDir = import_path2.default.join(PATHS.cache, "downloads");
   if (!import_fs2.default.existsSync(tempDir)) {
     import_fs2.default.mkdirSync(tempDir, { recursive: true });
   }
@@ -2075,7 +2025,7 @@ async function downloadRuntime(runtime, version, destPath, options = {}) {
     downloadType = "tar.gz";
   }
   onProgress?.({ phase: "downloading", runtime, version, url });
-  const tempFile = import_path3.default.join(tempDir, `${runtime}-${version}-${platformArch}.download`);
+  const tempFile = import_path2.default.join(tempDir, `${runtime}-${version}-${platformArch}.download`);
   try {
     if (url.includes("github.com")) {
       runRegistryCommandPlan(createCurlDownloadCommand(url, tempFile), { stdio: "pipe" });
@@ -2095,7 +2045,7 @@ async function downloadRuntime(runtime, version, destPath, options = {}) {
     onProgress?.({ phase: "extracting", runtime, version });
     if (downloadType === "binary") {
       const binaryName = runtimeManifest?.binary || runtime;
-      const binaryPath = import_path3.default.join(destPath, binaryName);
+      const binaryPath = import_path2.default.join(destPath, binaryName);
       import_fs2.default.renameSync(tempFile, binaryPath);
       import_fs2.default.chmodSync(binaryPath, 493);
     } else if (downloadType === "tar.gz" || downloadType === "tgz") {
@@ -2115,7 +2065,7 @@ async function downloadRuntime(runtime, version, destPath, options = {}) {
       throw new Error(`Unsupported download type: ${downloadType}`);
     }
     import_fs2.default.writeFileSync(
-      import_path3.default.join(destPath, "runtime.json"),
+      import_path2.default.join(destPath, "runtime.json"),
       JSON.stringify({
         runtime,
         version,
@@ -2137,12 +2087,12 @@ async function downloadRuntime(runtime, version, destPath, options = {}) {
 }
 async function downloadTool(toolName, destPath, options = {}) {
   const { onProgress } = options;
-  const platformArch = getPlatformArch2();
+  const platformArch = getPlatformArch();
   const toolManifest = await loadToolManifest(toolName);
   if (!toolManifest) {
     throw new Error(`Binary manifest not found for: ${toolName}`);
   }
-  const tempDir = import_path3.default.join(PATHS2.cache, "downloads");
+  const tempDir = import_path2.default.join(PATHS.cache, "downloads");
   if (!import_fs2.default.existsSync(tempDir)) {
     import_fs2.default.mkdirSync(tempDir, { recursive: true });
   }
@@ -2159,9 +2109,9 @@ async function downloadTool(toolName, destPath, options = {}) {
         await extractBinaryFromPath(destPath, binary, destPath);
         continue;
       }
-      onProgress?.({ phase: "downloading", tool: toolName, binary: import_path3.default.basename(binary), url });
-      const urlFilename = import_path3.default.basename(new URL(url).pathname);
-      const tempFile = import_path3.default.join(tempDir, urlFilename);
+      onProgress?.({ phase: "downloading", tool: toolName, binary: import_path2.default.basename(binary), url });
+      const urlFilename = import_path2.default.basename(new URL(url).pathname);
+      const tempFile = import_path2.default.join(tempDir, urlFilename);
       try {
         const response = await fetch(url, {
           headers: {
@@ -2175,7 +2125,7 @@ async function downloadTool(toolName, destPath, options = {}) {
         const buffer = await response.arrayBuffer();
         import_fs2.default.writeFileSync(tempFile, Buffer.from(buffer));
         downloadedUrls.add(url);
-        onProgress?.({ phase: "extracting", tool: toolName, binary: import_path3.default.basename(binary) });
+        onProgress?.({ phase: "extracting", tool: toolName, binary: import_path2.default.basename(binary) });
         const archiveType = type || guessArchiveType(urlFilename);
         if (archiveType === "raw") {
           installRawBinaryDownload(tempFile, destPath, binary || toolName, { chmod: download.chmod });
@@ -2195,7 +2145,7 @@ async function downloadTool(toolName, destPath, options = {}) {
     }
     const binaries = toolManifest.binaries || [toolName];
     for (const bin of binaries) {
-      const binPath = import_path3.default.join(destPath, bin);
+      const binPath = import_path2.default.join(destPath, bin);
       if (import_fs2.default.existsSync(binPath)) {
         import_fs2.default.chmodSync(binPath, 493);
       }
@@ -2210,8 +2160,8 @@ async function downloadTool(toolName, destPath, options = {}) {
       throw new Error(`No extract config for ${toolName} on ${platformArch}`);
     }
     onProgress?.({ phase: "downloading", tool: toolName, url: upstreamUrl });
-    const urlFilename = import_path3.default.basename(new URL(upstreamUrl).pathname);
-    const tempFile = import_path3.default.join(tempDir, urlFilename);
+    const urlFilename = import_path2.default.basename(new URL(upstreamUrl).pathname);
+    const tempFile = import_path2.default.join(tempDir, urlFilename);
     try {
       const response = await fetch(upstreamUrl, {
         headers: {
@@ -2239,7 +2189,7 @@ async function downloadTool(toolName, destPath, options = {}) {
       }
       const binaries = [toolName, ...toolManifest.additionalBinaries || []];
       for (const bin of binaries) {
-        const binPath = import_path3.default.join(destPath, bin);
+        const binPath = import_path2.default.join(destPath, bin);
         if (import_fs2.default.existsSync(binPath)) {
           import_fs2.default.chmodSync(binPath, 493);
         }
@@ -2253,7 +2203,7 @@ async function downloadTool(toolName, destPath, options = {}) {
     }
   }
   import_fs2.default.writeFileSync(
-    import_path3.default.join(destPath, "manifest.json"),
+    import_path2.default.join(destPath, "manifest.json"),
     JSON.stringify({
       id: `binary:${toolName}`,
       kind: "binary",
@@ -2268,7 +2218,7 @@ async function downloadTool(toolName, destPath, options = {}) {
   return { success: true, path: destPath };
 }
 async function extractBinaryFromPath(extractedPath, binaryPattern, destPath) {
-  const directPath = import_path3.default.join(destPath, import_path3.default.basename(binaryPattern));
+  const directPath = import_path2.default.join(destPath, import_path2.default.basename(binaryPattern));
   if (!binaryPattern.includes("/") && !binaryPattern.includes("*")) {
     if (import_fs2.default.existsSync(directPath)) {
       return;
@@ -2285,16 +2235,16 @@ async function extractBinaryFromPath(extractedPath, binaryPattern, destPath) {
         const pattern = new RegExp("^" + part.replace(/\*/g, ".*") + "$");
         const match = entries.find((e) => pattern.test(e));
         if (match) {
-          currentPath = import_path3.default.join(currentPath, match);
+          currentPath = import_path2.default.join(currentPath, match);
         } else {
           break;
         }
       } else {
-        currentPath = import_path3.default.join(currentPath, part);
+        currentPath = import_path2.default.join(currentPath, part);
       }
     }
     if (import_fs2.default.existsSync(currentPath) && currentPath !== destPath) {
-      const finalPath = import_path3.default.join(destPath, import_path3.default.basename(currentPath));
+      const finalPath = import_path2.default.join(destPath, import_path2.default.basename(currentPath));
       if (currentPath !== finalPath && !import_fs2.default.existsSync(finalPath)) {
         import_fs2.default.renameSync(currentPath, finalPath);
       }
@@ -2303,8 +2253,8 @@ async function extractBinaryFromPath(extractedPath, binaryPattern, destPath) {
 }
 async function loadRuntimeManifest(runtimeName2) {
   for (const basePath of getLocalRegistryPaths()) {
-    const registryDir = import_path3.default.dirname(basePath);
-    const manifestPath = import_path3.default.join(registryDir, "catalog", "runtimes", `${runtimeName2}.json`);
+    const registryDir = import_path2.default.dirname(basePath);
+    const manifestPath = import_path2.default.join(registryDir, "catalog", "runtimes", `${runtimeName2}.json`);
     if (import_fs2.default.existsSync(manifestPath)) {
       try {
         return JSON.parse(import_fs2.default.readFileSync(manifestPath, "utf-8"));
@@ -2330,8 +2280,8 @@ async function loadRuntimeManifest(runtimeName2) {
 }
 async function loadToolManifest(toolName) {
   for (const basePath of getLocalRegistryPaths()) {
-    const registryDir = import_path3.default.dirname(basePath);
-    const manifestPath = import_path3.default.join(registryDir, "catalog", "binaries", `${toolName}.json`);
+    const registryDir = import_path2.default.dirname(basePath);
+    const manifestPath = import_path2.default.join(registryDir, "catalog", "binaries", `${toolName}.json`);
     if (import_fs2.default.existsSync(manifestPath)) {
       try {
         return JSON.parse(import_fs2.default.readFileSync(manifestPath, "utf-8"));
@@ -2373,14 +2323,14 @@ async function verifyHash(filePath, expectedHash) {
     stream.on("error", reject);
   });
 }
-var import_fs2, import_path3, import_crypto, import_child_process, DEFAULT_REGISTRY_URL, RUNTIMES_DOWNLOAD_BASE, CACHE_TTL, PACKAGE_KINDS3, GITHUB_RAW_BASE, RUNTIMES_RELEASE_VERSION;
-var init_src3 = __esm({
+var import_fs2, import_path2, import_crypto, import_child_process, DEFAULT_REGISTRY_URL, RUNTIMES_DOWNLOAD_BASE, CACHE_TTL, PACKAGE_KINDS3, GITHUB_RAW_BASE, RUNTIMES_RELEASE_VERSION;
+var init_src2 = __esm({
   "packages/registry-client/src/index.js"() {
     import_fs2 = __toESM(require("fs"), 1);
-    import_path3 = __toESM(require("path"), 1);
+    import_path2 = __toESM(require("path"), 1);
     import_crypto = __toESM(require("crypto"), 1);
     import_child_process = require("child_process");
-    init_src2();
+    init_src();
     init_registry_contract();
     init_github_source();
     init_skill_facets();
@@ -2473,17 +2423,17 @@ var require_visit = __commonJS({
     visit.BREAK = BREAK;
     visit.SKIP = SKIP;
     visit.REMOVE = REMOVE;
-    function visit_(key, node, visitor, path67) {
-      const ctrl = callVisitor(key, node, visitor, path67);
+    function visit_(key, node, visitor, path66) {
+      const ctrl = callVisitor(key, node, visitor, path66);
       if (identity.isNode(ctrl) || identity.isPair(ctrl)) {
-        replaceNode(key, path67, ctrl);
-        return visit_(key, ctrl, visitor, path67);
+        replaceNode(key, path66, ctrl);
+        return visit_(key, ctrl, visitor, path66);
       }
       if (typeof ctrl !== "symbol") {
         if (identity.isCollection(node)) {
-          path67 = Object.freeze(path67.concat(node));
+          path66 = Object.freeze(path66.concat(node));
           for (let i = 0; i < node.items.length; ++i) {
-            const ci = visit_(i, node.items[i], visitor, path67);
+            const ci = visit_(i, node.items[i], visitor, path66);
             if (typeof ci === "number")
               i = ci - 1;
             else if (ci === BREAK)
@@ -2494,13 +2444,13 @@ var require_visit = __commonJS({
             }
           }
         } else if (identity.isPair(node)) {
-          path67 = Object.freeze(path67.concat(node));
-          const ck = visit_("key", node.key, visitor, path67);
+          path66 = Object.freeze(path66.concat(node));
+          const ck = visit_("key", node.key, visitor, path66);
           if (ck === BREAK)
             return BREAK;
           else if (ck === REMOVE)
             node.key = null;
-          const cv = visit_("value", node.value, visitor, path67);
+          const cv = visit_("value", node.value, visitor, path66);
           if (cv === BREAK)
             return BREAK;
           else if (cv === REMOVE)
@@ -2521,17 +2471,17 @@ var require_visit = __commonJS({
     visitAsync.BREAK = BREAK;
     visitAsync.SKIP = SKIP;
     visitAsync.REMOVE = REMOVE;
-    async function visitAsync_(key, node, visitor, path67) {
-      const ctrl = await callVisitor(key, node, visitor, path67);
+    async function visitAsync_(key, node, visitor, path66) {
+      const ctrl = await callVisitor(key, node, visitor, path66);
       if (identity.isNode(ctrl) || identity.isPair(ctrl)) {
-        replaceNode(key, path67, ctrl);
-        return visitAsync_(key, ctrl, visitor, path67);
+        replaceNode(key, path66, ctrl);
+        return visitAsync_(key, ctrl, visitor, path66);
       }
       if (typeof ctrl !== "symbol") {
         if (identity.isCollection(node)) {
-          path67 = Object.freeze(path67.concat(node));
+          path66 = Object.freeze(path66.concat(node));
           for (let i = 0; i < node.items.length; ++i) {
-            const ci = await visitAsync_(i, node.items[i], visitor, path67);
+            const ci = await visitAsync_(i, node.items[i], visitor, path66);
             if (typeof ci === "number")
               i = ci - 1;
             else if (ci === BREAK)
@@ -2542,13 +2492,13 @@ var require_visit = __commonJS({
             }
           }
         } else if (identity.isPair(node)) {
-          path67 = Object.freeze(path67.concat(node));
-          const ck = await visitAsync_("key", node.key, visitor, path67);
+          path66 = Object.freeze(path66.concat(node));
+          const ck = await visitAsync_("key", node.key, visitor, path66);
           if (ck === BREAK)
             return BREAK;
           else if (ck === REMOVE)
             node.key = null;
-          const cv = await visitAsync_("value", node.value, visitor, path67);
+          const cv = await visitAsync_("value", node.value, visitor, path66);
           if (cv === BREAK)
             return BREAK;
           else if (cv === REMOVE)
@@ -2575,23 +2525,23 @@ var require_visit = __commonJS({
       }
       return visitor;
     }
-    function callVisitor(key, node, visitor, path67) {
+    function callVisitor(key, node, visitor, path66) {
       if (typeof visitor === "function")
-        return visitor(key, node, path67);
+        return visitor(key, node, path66);
       if (identity.isMap(node))
-        return visitor.Map?.(key, node, path67);
+        return visitor.Map?.(key, node, path66);
       if (identity.isSeq(node))
-        return visitor.Seq?.(key, node, path67);
+        return visitor.Seq?.(key, node, path66);
       if (identity.isPair(node))
-        return visitor.Pair?.(key, node, path67);
+        return visitor.Pair?.(key, node, path66);
       if (identity.isScalar(node))
-        return visitor.Scalar?.(key, node, path67);
+        return visitor.Scalar?.(key, node, path66);
       if (identity.isAlias(node))
-        return visitor.Alias?.(key, node, path67);
+        return visitor.Alias?.(key, node, path66);
       return void 0;
     }
-    function replaceNode(key, path67, node) {
-      const parent = path67[path67.length - 1];
+    function replaceNode(key, path66, node) {
+      const parent = path66[path66.length - 1];
       if (identity.isCollection(parent)) {
         parent.items[key] = node;
       } else if (identity.isPair(parent)) {
@@ -3201,10 +3151,10 @@ var require_Collection = __commonJS({
     var createNode = require_createNode();
     var identity = require_identity();
     var Node = require_Node();
-    function collectionFromPath(schema, path67, value) {
+    function collectionFromPath(schema, path66, value) {
       let v = value;
-      for (let i = path67.length - 1; i >= 0; --i) {
-        const k = path67[i];
+      for (let i = path66.length - 1; i >= 0; --i) {
+        const k = path66[i];
         if (typeof k === "number" && Number.isInteger(k) && k >= 0) {
           const a = [];
           a[k] = v;
@@ -3223,7 +3173,7 @@ var require_Collection = __commonJS({
         sourceObjects: /* @__PURE__ */ new Map()
       });
     }
-    var isEmptyPath = (path67) => path67 == null || typeof path67 === "object" && !!path67[Symbol.iterator]().next().done;
+    var isEmptyPath = (path66) => path66 == null || typeof path66 === "object" && !!path66[Symbol.iterator]().next().done;
     var Collection = class extends Node.NodeBase {
       constructor(type, schema) {
         super(type);
@@ -3253,11 +3203,11 @@ var require_Collection = __commonJS({
        * be a Pair instance or a `{ key, value }` object, which may not have a key
        * that already exists in the map.
        */
-      addIn(path67, value) {
-        if (isEmptyPath(path67))
+      addIn(path66, value) {
+        if (isEmptyPath(path66))
           this.add(value);
         else {
-          const [key, ...rest] = path67;
+          const [key, ...rest] = path66;
           const node = this.get(key, true);
           if (identity.isCollection(node))
             node.addIn(rest, value);
@@ -3271,8 +3221,8 @@ var require_Collection = __commonJS({
        * Removes a value from the collection.
        * @returns `true` if the item was found and removed.
        */
-      deleteIn(path67) {
-        const [key, ...rest] = path67;
+      deleteIn(path66) {
+        const [key, ...rest] = path66;
         if (rest.length === 0)
           return this.delete(key);
         const node = this.get(key, true);
@@ -3286,8 +3236,8 @@ var require_Collection = __commonJS({
        * scalar values from their surrounding node; to disable set `keepScalar` to
        * `true` (collections are always returned intact).
        */
-      getIn(path67, keepScalar) {
-        const [key, ...rest] = path67;
+      getIn(path66, keepScalar) {
+        const [key, ...rest] = path66;
         const node = this.get(key, true);
         if (rest.length === 0)
           return !keepScalar && identity.isScalar(node) ? node.value : node;
@@ -3305,8 +3255,8 @@ var require_Collection = __commonJS({
       /**
        * Checks if the collection includes a value with the key `key`.
        */
-      hasIn(path67) {
-        const [key, ...rest] = path67;
+      hasIn(path66) {
+        const [key, ...rest] = path66;
         if (rest.length === 0)
           return this.has(key);
         const node = this.get(key, true);
@@ -3316,8 +3266,8 @@ var require_Collection = __commonJS({
        * Sets a value in this collection. For `!!set`, `value` needs to be a
        * boolean to add/remove the item from the set.
        */
-      setIn(path67, value) {
-        const [key, ...rest] = path67;
+      setIn(path66, value) {
+        const [key, ...rest] = path66;
         if (rest.length === 0) {
           this.set(key, value);
         } else {
@@ -5832,9 +5782,9 @@ var require_Document = __commonJS({
           this.contents.add(value);
       }
       /** Adds a value to the document. */
-      addIn(path67, value) {
+      addIn(path66, value) {
         if (assertCollection(this.contents))
-          this.contents.addIn(path67, value);
+          this.contents.addIn(path66, value);
       }
       /**
        * Create a new `Alias` node, ensuring that the target `node` has the required anchor.
@@ -5909,14 +5859,14 @@ var require_Document = __commonJS({
        * Removes a value from the document.
        * @returns `true` if the item was found and removed.
        */
-      deleteIn(path67) {
-        if (Collection.isEmptyPath(path67)) {
+      deleteIn(path66) {
+        if (Collection.isEmptyPath(path66)) {
           if (this.contents == null)
             return false;
           this.contents = null;
           return true;
         }
-        return assertCollection(this.contents) ? this.contents.deleteIn(path67) : false;
+        return assertCollection(this.contents) ? this.contents.deleteIn(path66) : false;
       }
       /**
        * Returns item at `key`, or `undefined` if not found. By default unwraps
@@ -5931,10 +5881,10 @@ var require_Document = __commonJS({
        * scalar values from their surrounding node; to disable set `keepScalar` to
        * `true` (collections are always returned intact).
        */
-      getIn(path67, keepScalar) {
-        if (Collection.isEmptyPath(path67))
+      getIn(path66, keepScalar) {
+        if (Collection.isEmptyPath(path66))
           return !keepScalar && identity.isScalar(this.contents) ? this.contents.value : this.contents;
-        return identity.isCollection(this.contents) ? this.contents.getIn(path67, keepScalar) : void 0;
+        return identity.isCollection(this.contents) ? this.contents.getIn(path66, keepScalar) : void 0;
       }
       /**
        * Checks if the document includes a value with the key `key`.
@@ -5945,10 +5895,10 @@ var require_Document = __commonJS({
       /**
        * Checks if the document includes a value at `path`.
        */
-      hasIn(path67) {
-        if (Collection.isEmptyPath(path67))
+      hasIn(path66) {
+        if (Collection.isEmptyPath(path66))
           return this.contents !== void 0;
-        return identity.isCollection(this.contents) ? this.contents.hasIn(path67) : false;
+        return identity.isCollection(this.contents) ? this.contents.hasIn(path66) : false;
       }
       /**
        * Sets a value in this document. For `!!set`, `value` needs to be a
@@ -5965,13 +5915,13 @@ var require_Document = __commonJS({
        * Sets a value in this document. For `!!set`, `value` needs to be a
        * boolean to add/remove the item from the set.
        */
-      setIn(path67, value) {
-        if (Collection.isEmptyPath(path67)) {
+      setIn(path66, value) {
+        if (Collection.isEmptyPath(path66)) {
           this.contents = value;
         } else if (this.contents == null) {
-          this.contents = Collection.collectionFromPath(this.schema, Array.from(path67), value);
+          this.contents = Collection.collectionFromPath(this.schema, Array.from(path66), value);
         } else if (assertCollection(this.contents)) {
-          this.contents.setIn(path67, value);
+          this.contents.setIn(path66, value);
         }
       }
       /**
@@ -7931,9 +7881,9 @@ var require_cst_visit = __commonJS({
     visit.BREAK = BREAK;
     visit.SKIP = SKIP;
     visit.REMOVE = REMOVE;
-    visit.itemAtPath = (cst, path67) => {
+    visit.itemAtPath = (cst, path66) => {
       let item = cst;
-      for (const [field, index] of path67) {
+      for (const [field, index] of path66) {
         const tok = item?.[field];
         if (tok && "items" in tok) {
           item = tok.items[index];
@@ -7942,23 +7892,23 @@ var require_cst_visit = __commonJS({
       }
       return item;
     };
-    visit.parentCollection = (cst, path67) => {
-      const parent = visit.itemAtPath(cst, path67.slice(0, -1));
-      const field = path67[path67.length - 1][0];
+    visit.parentCollection = (cst, path66) => {
+      const parent = visit.itemAtPath(cst, path66.slice(0, -1));
+      const field = path66[path66.length - 1][0];
       const coll = parent?.[field];
       if (coll && "items" in coll)
         return coll;
       throw new Error("Parent collection not found");
     };
-    function _visit(path67, item, visitor) {
-      let ctrl = visitor(item, path67);
+    function _visit(path66, item, visitor) {
+      let ctrl = visitor(item, path66);
       if (typeof ctrl === "symbol")
         return ctrl;
       for (const field of ["key", "value"]) {
         const token = item[field];
         if (token && "items" in token) {
           for (let i = 0; i < token.items.length; ++i) {
-            const ci = _visit(Object.freeze(path67.concat([[field, i]])), token.items[i], visitor);
+            const ci = _visit(Object.freeze(path66.concat([[field, i]])), token.items[i], visitor);
             if (typeof ci === "number")
               i = ci - 1;
             else if (ci === BREAK)
@@ -7969,10 +7919,10 @@ var require_cst_visit = __commonJS({
             }
           }
           if (typeof ctrl === "function" && field === "key")
-            ctrl = ctrl(item, path67);
+            ctrl = ctrl(item, path66);
         }
       }
-      return typeof ctrl === "function" ? ctrl(item, path67) : ctrl;
+      return typeof ctrl === "function" ? ctrl(item, path66) : ctrl;
     }
     exports2.visit = visit;
   }
@@ -9726,7 +9676,7 @@ var require_dist = __commonJS({
 // packages/core/src/lockfile.js
 async function writeLockfile(resolved, options = {}) {
   const lockPath = getLockfilePath(resolved.id);
-  const lockDir = import_path4.default.dirname(lockPath);
+  const lockDir = import_path3.default.dirname(lockPath);
   if (!import_fs3.default.existsSync(lockDir)) {
     import_fs3.default.mkdirSync(lockDir, { recursive: true });
   }
@@ -9801,7 +9751,7 @@ function restoreLockfile(id, snapshot) {
     deleteLockfile(id);
     return;
   }
-  import_fs3.default.mkdirSync(import_path4.default.dirname(lockPath), { recursive: true });
+  import_fs3.default.mkdirSync(import_path3.default.dirname(lockPath), { recursive: true });
   import_fs3.default.writeFileSync(lockPath, (0, import_yaml.stringify)(snapshot, { lineWidth: 0 }));
 }
 async function verifyLockfile(id) {
@@ -9821,7 +9771,7 @@ async function verifyLockfile(id) {
   }
   if (/^[a-f0-9]{64}$/i.test(lockfile.checksum || "")) {
     const [kind, name] = parsePackageId(id);
-    const installPath = kind === "skill" && (lockfile.installLayout === "directory" || lockfile.source?.type === "github") ? import_path4.default.join(PATHS.skills, name) : getPackagePath(id);
+    const installPath = kind === "skill" && (lockfile.installLayout === "directory" || lockfile.source?.type === "github") ? import_path3.default.join(PATHS.skills, name) : getPackagePath(id);
     if (lockfile.checksumMode && (lockfile.checksumMode !== "runtime-tree-v1" || kind !== "runtime")) {
       return { valid: false, errors: [...errors, "Unsupported installed package checksum mode"] };
     }
@@ -9838,14 +9788,14 @@ async function verifyLockfile(id) {
   };
 }
 function updateContentHash(hash, rootPath, currentPath, options) {
-  const relativePath = import_path4.default.relative(rootPath, currentPath).split(import_path4.default.sep).join("/");
+  const relativePath = import_path3.default.relative(rootPath, currentPath).split(import_path3.default.sep).join("/");
   const stat = import_fs3.default.lstatSync(currentPath);
   if (stat.isSymbolicLink()) {
     if (!options.runtime) {
       throw new Error(`Cannot checksum symbolic link in installed package: ${relativePath}`);
     }
-    const target = import_path4.default.relative(import_fs3.default.realpathSync(rootPath), import_fs3.default.realpathSync(currentPath));
-    if (!target || target === ".." || target.startsWith(`..${import_path4.default.sep}`) || import_path4.default.isAbsolute(target)) {
+    const target = import_path3.default.relative(import_fs3.default.realpathSync(rootPath), import_fs3.default.realpathSync(currentPath));
+    if (!target || target === ".." || target.startsWith(`..${import_path3.default.sep}`) || import_path3.default.isAbsolute(target)) {
       throw new Error(`Runtime symbolic link escapes its installation: ${relativePath}`);
     }
     hash.update(`link\0${relativePath}\0${import_fs3.default.readlinkSync(currentPath)}\0`);
@@ -9863,7 +9813,7 @@ function updateContentHash(hash, rootPath, currentPath, options) {
   hash.update(`dir\0${relativePath}\0`);
   for (const entry of import_fs3.default.readdirSync(currentPath).sort()) {
     if (!options.includeIgnored && (CHECKSUM_IGNORED_NAMES.has(entry) || currentPath === rootPath && CHECKSUM_IGNORED_ROOT_NAMES.has(entry))) continue;
-    updateContentHash(hash, rootPath, import_path4.default.join(currentPath, entry), options);
+    updateContentHash(hash, rootPath, import_path3.default.join(currentPath, entry), options);
   }
 }
 async function computeInstalledContentChecksum(installPath, { includeIgnored = false, runtime = false } = {}) {
@@ -9884,12 +9834,12 @@ async function computeInstalledContentChecksum(installPath, { includeIgnored = f
 function getAllLockfiles() {
   const lockfiles = [];
   for (const kind of ["stacks", "skills", "prompts", "workflows", "runtimes", "binaries", "agents"]) {
-    const lockDir = import_path4.default.join(PATHS.locks, kind);
+    const lockDir = import_path3.default.join(PATHS.locks, kind);
     if (!import_fs3.default.existsSync(lockDir)) continue;
     const files = import_fs3.default.readdirSync(lockDir).filter((f) => f.endsWith(".lock.yaml"));
     for (const file of files) {
       try {
-        const content = import_fs3.default.readFileSync(import_path4.default.join(lockDir, file), "utf-8");
+        const content = import_fs3.default.readFileSync(import_path3.default.join(lockDir, file), "utf-8");
         lockfiles.push((0, import_yaml.parse)(content));
       } catch {
       }
@@ -9900,11 +9850,11 @@ function getAllLockfiles() {
 async function cleanOrphanedLockfiles() {
   const removed = [];
   for (const kind of ["stacks", "skills", "prompts", "workflows", "runtimes", "binaries", "agents"]) {
-    const lockDir = import_path4.default.join(PATHS.locks, kind);
+    const lockDir = import_path3.default.join(PATHS.locks, kind);
     if (!import_fs3.default.existsSync(lockDir)) continue;
     const files = import_fs3.default.readdirSync(lockDir).filter((f) => f.endsWith(".lock.yaml"));
     for (const file of files) {
-      const lockPath = import_path4.default.join(lockDir, file);
+      const lockPath = import_path3.default.join(lockDir, file);
       try {
         const content = import_fs3.default.readFileSync(lockPath, "utf-8");
         const lockfile = (0, import_yaml.parse)(content);
@@ -9920,11 +9870,11 @@ async function cleanOrphanedLockfiles() {
   }
   return removed;
 }
-var import_fs3, import_path4, import_node_crypto, import_yaml, CHECKSUM_IGNORED_NAMES, CHECKSUM_IGNORED_ROOT_NAMES;
+var import_fs3, import_path3, import_node_crypto, import_yaml, CHECKSUM_IGNORED_NAMES, CHECKSUM_IGNORED_ROOT_NAMES;
 var init_lockfile = __esm({
   "packages/core/src/lockfile.js"() {
     import_fs3 = __toESM(require("fs"), 1);
-    import_path4 = __toESM(require("path"), 1);
+    import_path3 = __toESM(require("path"), 1);
     import_node_crypto = __toESM(require("node:crypto"), 1);
     import_yaml = __toESM(require_dist(), 1);
     init_src();
@@ -10388,7 +10338,7 @@ function compareVersions(a, b) {
 var SINGLE_FILE_KINDS, EXTERNAL_STACK_ID_PATTERN, EXTERNAL_SKILL_ID_PATTERN;
 var init_resolver = __esm({
   "packages/core/src/resolver.js"() {
-    init_src3();
+    init_src2();
     init_src();
     init_lockfile();
     init_npm_runtime();
@@ -10458,7 +10408,7 @@ __export(shims_exports, {
   validateShim: () => validateShim
 });
 function getShimRegistryPath() {
-  return import_path5.default.join(PATHS.home, "shim-registry.json");
+  return import_path4.default.join(PATHS.home, "shim-registry.json");
 }
 function loadShimRegistry() {
   const registryPath = getShimRegistryPath();
@@ -10472,7 +10422,7 @@ function loadShimRegistry() {
 }
 function saveShimRegistry(registry) {
   const registryPath = getShimRegistryPath();
-  const dir = import_path5.default.dirname(registryPath);
+  const dir = import_path4.default.dirname(registryPath);
   if (!import_fs4.default.existsSync(dir)) {
     import_fs4.default.mkdirSync(dir, { recursive: true });
   }
@@ -10512,7 +10462,7 @@ async function createShimsForTool(manifest, { quiet = false } = {}) {
   const bins = manifest.bins || [manifest.name || manifest.id.split(":")[1]];
   const created = [];
   const collisions = [];
-  const nodeBinDir = manifest.installType === "npm" && manifest.nodeRuntime !== void 0 ? import_path5.default.dirname(resolveNpmRuntimeBin(manifest.nodeRuntime, "node")) : void 0;
+  const nodeBinDir = manifest.installType === "npm" && manifest.nodeRuntime !== void 0 ? import_path4.default.dirname(resolveNpmRuntimeBin(manifest.nodeRuntime, "node")) : void 0;
   for (const bin of bins) {
     const target = resolveBinTarget(manifest, bin);
     if (!import_fs4.default.existsSync(target)) {
@@ -10538,13 +10488,13 @@ async function createShimsForTool(manifest, { quiet = false } = {}) {
 function resolveBinTarget(manifest, bin) {
   switch (manifest.installType) {
     case "binary":
-      return import_path5.default.join(manifest.installDir, bin);
+      return import_path4.default.join(manifest.installDir, bin);
     case "npm":
-      return import_path5.default.join(manifest.installDir, "node_modules", ".bin", bin);
+      return import_path4.default.join(manifest.installDir, "node_modules", ".bin", bin);
     case "npm-global":
       return resolveNodeRuntimeBin(bin);
     case "pip":
-      return import_path5.default.join(manifest.installDir, "venv", "bin", bin);
+      return import_path4.default.join(manifest.installDir, "venv", "bin", bin);
     case "system":
       return manifest.source?.path || manifest.systemPath;
     default:
@@ -10553,9 +10503,9 @@ function resolveBinTarget(manifest, bin) {
 }
 function createWrapperShim(name, targetAbs, binsDir, nodeBinDir) {
   import_fs4.default.mkdirSync(binsDir, { recursive: true });
-  const shimPath = import_path5.default.join(binsDir, name);
+  const shimPath = import_path4.default.join(binsDir, name);
   const shellQuote = (value) => `'${value.replaceAll("'", "'\\''")}'`;
-  const runtimePath = nodeBinDir ? `if [ ! -f ${shellQuote(import_path5.default.join(nodeBinDir, "node"))} ] || [ ! -x ${shellQuote(import_path5.default.join(nodeBinDir, "node"))} ]; then
+  const runtimePath = nodeBinDir ? `if [ ! -f ${shellQuote(import_path4.default.join(nodeBinDir, "node"))} ] || [ ! -x ${shellQuote(import_path4.default.join(nodeBinDir, "node"))} ]; then
   printf '%s\\n' 'Required managed Node runtime is missing; reinstall the tool runtime.' >&2
   exit 127
 fi
@@ -10573,19 +10523,19 @@ ${runtimePath}exec "${quotedTarget}" "$@"
 }
 function createSymlinkShim(name, targetAbs, binsDir) {
   import_fs4.default.mkdirSync(binsDir, { recursive: true });
-  const shimPath = import_path5.default.join(binsDir, name);
+  const shimPath = import_path4.default.join(binsDir, name);
   try {
     import_fs4.default.unlinkSync(shimPath);
   } catch (err) {
   }
-  const relTarget = import_path5.default.relative(binsDir, targetAbs);
+  const relTarget = import_path4.default.relative(binsDir, targetAbs);
   import_fs4.default.symlinkSync(relTarget, shimPath);
 }
 function removeShims(bins) {
   const removed = [];
   const notFound = [];
   for (const bin of bins) {
-    const shimPath = import_path5.default.join(PATHS.bins, bin);
+    const shimPath = import_path4.default.join(PATHS.bins, bin);
     try {
       import_fs4.default.unlinkSync(shimPath);
       unregisterShim(bin);
@@ -10603,7 +10553,7 @@ function listShims() {
     return [];
   }
   return import_fs4.default.readdirSync(PATHS.bins).filter((name) => {
-    const shimPath = import_path5.default.join(PATHS.bins, name);
+    const shimPath = import_path4.default.join(PATHS.bins, name);
     try {
       const stat = import_fs4.default.statSync(shimPath);
       return stat.isFile() || stat.isSymbolicLink();
@@ -10623,14 +10573,14 @@ function expandStaticShellToken(token, variables) {
 }
 function resolveExecutableToken(token, shimDirectory) {
   if (!token) return null;
-  if (import_path5.default.isAbsolute(token)) return import_fs4.default.existsSync(token) ? token : null;
-  if (token.includes(import_path5.default.sep)) {
-    const resolved = import_path5.default.resolve(shimDirectory, token);
+  if (import_path4.default.isAbsolute(token)) return import_fs4.default.existsSync(token) ? token : null;
+  if (token.includes(import_path4.default.sep)) {
+    const resolved = import_path4.default.resolve(shimDirectory, token);
     return import_fs4.default.existsSync(resolved) ? resolved : null;
   }
   const candidates = [
-    import_path5.default.join(shimDirectory, token),
-    ...(process.env.PATH || "").split(import_path5.default.delimiter).filter(Boolean).map((dir) => import_path5.default.join(dir, token))
+    import_path4.default.join(shimDirectory, token),
+    ...(process.env.PATH || "").split(import_path4.default.delimiter).filter(Boolean).map((dir) => import_path4.default.join(dir, token))
   ];
   return candidates.find((candidate) => import_fs4.default.existsSync(candidate)) || null;
 }
@@ -10654,7 +10604,7 @@ function inspectWrapperTarget(content, shimDirectory) {
   return { parsedExec, target: null };
 }
 function validateShim(bin) {
-  const shimPath = import_path5.default.join(PATHS.bins, bin);
+  const shimPath = import_path4.default.join(PATHS.bins, bin);
   if (!import_fs4.default.existsSync(shimPath)) {
     return { valid: false, error: "Shim does not exist" };
   }
@@ -10662,14 +10612,14 @@ function validateShim(bin) {
     const stat = import_fs4.default.lstatSync(shimPath);
     if (stat.isSymbolicLink()) {
       const target = import_fs4.default.readlinkSync(shimPath);
-      const targetAbs = import_path5.default.isAbsolute(target) ? target : import_path5.default.resolve(import_path5.default.dirname(shimPath), target);
+      const targetAbs = import_path4.default.isAbsolute(target) ? target : import_path4.default.resolve(import_path4.default.dirname(shimPath), target);
       if (!import_fs4.default.existsSync(targetAbs)) {
         return { valid: false, target: targetAbs, error: "Symlink target does not exist" };
       }
       return { valid: true, target: targetAbs };
     } else if (stat.isFile()) {
       const content = import_fs4.default.readFileSync(shimPath, "utf8");
-      const inspection = inspectWrapperTarget(content, import_path5.default.dirname(shimPath));
+      const inspection = inspectWrapperTarget(content, import_path4.default.dirname(shimPath));
       const target = inspection.target;
       if (!target) {
         return {
@@ -10684,11 +10634,11 @@ function validateShim(bin) {
     return { valid: false, error: err.message };
   }
 }
-var import_fs4, import_path5;
+var import_fs4, import_path4;
 var init_shims = __esm({
   "packages/core/src/shims.js"() {
     import_fs4 = __toESM(require("fs"), 1);
-    import_path5 = __toESM(require("path"), 1);
+    import_path4 = __toESM(require("path"), 1);
     init_src();
     init_npm_runtime();
   }
@@ -10872,7 +10822,7 @@ var init_skill_install = __esm({
     import_yaml3 = __toESM(require_dist(), 1);
     import_node_path3 = __toESM(require("node:path"), 1);
     init_src();
-    init_src3();
+    init_src2();
     init_lockfile();
   }
 });
@@ -10884,7 +10834,7 @@ function getInstallPathForPackage(pkg) {
   }
   const [kind, name] = parsePackageId(pkg.id);
   if (kind === "skill" && typeof pkg.path === "string" && pkg.path.length > 0) {
-    return import_path6.default.join(PATHS.skills, pkg.path.replaceAll("\\", "/").endsWith(".md") ? `${name}.md` : name);
+    return import_path5.default.join(PATHS.skills, pkg.path.replaceAll("\\", "/").endsWith(".md") ? `${name}.md` : name);
   }
   return getPackagePath(pkg.id);
 }
@@ -11030,7 +10980,7 @@ function createPostInstallCommand(postInstall, binDir) {
   if (postInstall && typeof postInstall === "object" && !Array.isArray(postInstall)) {
     if (postInstall.bin) {
       return {
-        command: import_path6.default.join(binRoot, assertNoShellControlSyntax(postInstall.bin, "postInstall bin")),
+        command: import_path5.default.join(binRoot, assertNoShellControlSyntax(postInstall.bin, "postInstall bin")),
         args: normalizeRegistryArgList(postInstall.args || [], "postInstall")
       };
     }
@@ -11044,7 +10994,7 @@ function createPostInstallCommand(postInstall, binDir) {
     throw new Error("Unsupported postInstall command: expected npx <bin> [args...]");
   }
   return {
-    command: import_path6.default.join(binRoot, assertNoShellControlSyntax(tokens[1], "postInstall bin")),
+    command: import_path5.default.join(binRoot, assertNoShellControlSyntax(tokens[1], "postInstall bin")),
     args: tokens.slice(2).map((arg, index) => assertNoShellControlSyntax(arg, `postInstall arg ${index}`))
   };
 }
@@ -11080,8 +11030,8 @@ function normalizePreservedStatePaths(paths) {
   const seen = /* @__PURE__ */ new Set();
   for (const value of paths || []) {
     if (typeof value !== "string") continue;
-    const rel = import_path6.default.normalize(value.trim()).replace(/\\/g, "/");
-    if (!rel || rel === "." || rel === ".." || import_path6.default.isAbsolute(rel) || rel.startsWith("../") || rel.includes("/../")) {
+    const rel = import_path5.default.normalize(value.trim()).replace(/\\/g, "/");
+    if (!rel || rel === "." || rel === ".." || import_path5.default.isAbsolute(rel) || rel.startsWith("../") || rel.includes("/../")) {
       continue;
     }
     if (!seen.has(rel)) {
@@ -11098,7 +11048,7 @@ function executableBasename(value) {
   if (typeof value !== "string") return null;
   const normalized = value.trim().replace(/\\/g, "/");
   if (!normalized) return null;
-  const name = import_path6.default.posix.basename(normalized);
+  const name = import_path5.default.posix.basename(normalized);
   return name && name !== "." && name !== ".." ? name : null;
 }
 function normalizeBinaryList(pkg, pkgName) {
@@ -11136,7 +11086,7 @@ function isExecutableFile(filePath) {
   }
 }
 function findExecutableOnPath(command) {
-  if (import_path6.default.isAbsolute(command)) {
+  if (import_path5.default.isAbsolute(command)) {
     return isExecutableFile(command) ? command : null;
   }
   try {
@@ -11156,14 +11106,14 @@ function collectSystemExecutableCandidates(command, pkg) {
   addCandidate(findExecutableOnPath(command));
   for (const candidate of pkg.systemPaths || []) {
     if (typeof candidate !== "string" || !candidate.trim()) continue;
-    const resolved = import_path6.default.resolve(candidate);
+    const resolved = import_path5.default.resolve(candidate);
     if (import_fs5.default.existsSync(resolved) && import_fs5.default.statSync(resolved).isFile()) {
       addCandidate(resolved);
       continue;
     }
-    addCandidate(import_path6.default.join(resolved, command));
+    addCandidate(import_path5.default.join(resolved, command));
   }
-  if (import_path6.default.isAbsolute(command)) {
+  if (import_path5.default.isAbsolute(command)) {
     addCandidate(command);
   }
   return candidates.filter(Boolean);
@@ -11175,7 +11125,7 @@ function detectSystemBinary(pkg, pkgName) {
   for (const command of commandsToTry) {
     try {
       runCommandPlan({ command, args: detectPlan.args }, { stdio: "pipe" });
-      const resolvedPath = import_path6.default.isAbsolute(command) ? command : findExecutableOnPath(command);
+      const resolvedPath = import_path5.default.isAbsolute(command) ? command : findExecutableOnPath(command);
       if (resolvedPath && isExecutableFile(resolvedPath)) {
         return {
           path: resolvedPath,
@@ -11216,7 +11166,7 @@ async function installSystemBinaryPackage(pkg, installPath, pkgName, options = {
     }
   };
   import_fs5.default.writeFileSync(
-    import_path6.default.join(installPath, "manifest.json"),
+    import_path5.default.join(installPath, "manifest.json"),
     JSON.stringify(manifest, null, 2)
   );
   if (withShims) {
@@ -11249,17 +11199,17 @@ function getPackageStateRoot(pkg) {
   if (pkg?.kind !== "stack") return null;
   const [kind, name] = parsePackageId(pkg.id);
   if (kind !== "stack") return null;
-  return import_path6.default.join(PATHS.home, "state", "stacks", name);
+  return import_path5.default.join(PATHS.home, "state", "stacks", name);
 }
 function makeStateBackupRoot(installPath) {
-  const parent = import_path6.default.dirname(installPath);
-  const base = import_path6.default.basename(installPath).replace(/[^a-zA-Z0-9_.-]/g, "_");
-  return import_path6.default.join(parent, `.${base}.state-backup-${process.pid}-${Date.now()}`);
+  const parent = import_path5.default.dirname(installPath);
+  const base = import_path5.default.basename(installPath).replace(/[^a-zA-Z0-9_.-]/g, "_");
+  return import_path5.default.join(parent, `.${base}.state-backup-${process.pid}-${Date.now()}`);
 }
 function assertStateDestinationOutsideInstall(installPath, stateRoot) {
-  const installRoot = import_path6.default.resolve(installPath);
-  const targetRoot = import_path6.default.resolve(stateRoot);
-  if (targetRoot === installRoot || targetRoot.startsWith(`${installRoot}${import_path6.default.sep}`)) {
+  const installRoot = import_path5.default.resolve(installPath);
+  const targetRoot = import_path5.default.resolve(stateRoot);
+  if (targetRoot === installRoot || targetRoot.startsWith(`${installRoot}${import_path5.default.sep}`)) {
     throw new Error(`State root must be outside install path: ${stateRoot}`);
   }
 }
@@ -11269,14 +11219,14 @@ function ensureNoMigrationConflicts(sourcePath, destPath) {
   const destStat = import_fs5.default.lstatSync(destPath);
   if (sourceStat.isDirectory() && destStat.isDirectory()) {
     for (const entry of import_fs5.default.readdirSync(sourcePath)) {
-      ensureNoMigrationConflicts(import_path6.default.join(sourcePath, entry), import_path6.default.join(destPath, entry));
+      ensureNoMigrationConflicts(import_path5.default.join(sourcePath, entry), import_path5.default.join(destPath, entry));
     }
     return;
   }
   throw new Error(`Cannot migrate install-local state because destination already exists: ${destPath}`);
 }
 function renameOrCopyPath(sourcePath, destPath) {
-  import_fs5.default.mkdirSync(import_path6.default.dirname(destPath), { recursive: true });
+  import_fs5.default.mkdirSync(import_path5.default.dirname(destPath), { recursive: true });
   try {
     import_fs5.default.renameSync(sourcePath, destPath);
   } catch (error) {
@@ -11297,14 +11247,14 @@ function movePathWithoutOverwrite(sourcePath, destPath) {
   }
   import_fs5.default.mkdirSync(destPath, { recursive: true });
   for (const entry of import_fs5.default.readdirSync(sourcePath)) {
-    movePathWithoutOverwrite(import_path6.default.join(sourcePath, entry), import_path6.default.join(destPath, entry));
+    movePathWithoutOverwrite(import_path5.default.join(sourcePath, entry), import_path5.default.join(destPath, entry));
   }
   import_fs5.default.rmdirSync(sourcePath);
 }
 function restorePreservedState(backups) {
   for (const backup of backups) {
     if (!import_fs5.default.existsSync(backup.backupPath)) continue;
-    import_fs5.default.mkdirSync(import_path6.default.dirname(backup.sourcePath), { recursive: true });
+    import_fs5.default.mkdirSync(import_path5.default.dirname(backup.sourcePath), { recursive: true });
     import_fs5.default.rmSync(backup.sourcePath, { recursive: true, force: true });
     import_fs5.default.renameSync(backup.backupPath, backup.sourcePath);
     backup.onProgress?.({ phase: "restored-state", package: backup.packageId, path: backup.relativePath });
@@ -11318,10 +11268,10 @@ async function withPreservedInstallState(installPath, relativePaths, operation, 
   const backupRoot = makeStateBackupRoot(installPath);
   const backups = [];
   for (const relativePath of pathsToPreserve) {
-    const sourcePath = import_path6.default.join(installPath, relativePath);
+    const sourcePath = import_path5.default.join(installPath, relativePath);
     if (!import_fs5.default.existsSync(sourcePath)) continue;
-    const backupPath = import_path6.default.join(backupRoot, relativePath);
-    import_fs5.default.mkdirSync(import_path6.default.dirname(backupPath), { recursive: true });
+    const backupPath = import_path5.default.join(backupRoot, relativePath);
+    import_fs5.default.mkdirSync(import_path5.default.dirname(backupPath), { recursive: true });
     import_fs5.default.renameSync(sourcePath, backupPath);
     backups.push({
       sourcePath,
@@ -11361,9 +11311,9 @@ async function withMigratedInstallState(installPath, stateRoot, relativePaths, o
   assertStateDestinationOutsideInstall(installPath, stateRoot);
   const migrations = [];
   for (const relativePath of pathsToMigrate) {
-    const sourcePath = import_path6.default.join(installPath, relativePath);
+    const sourcePath = import_path5.default.join(installPath, relativePath);
     if (!import_fs5.default.existsSync(sourcePath)) continue;
-    const destPath = import_path6.default.join(stateRoot, relativePath);
+    const destPath = import_path5.default.join(stateRoot, relativePath);
     ensureNoMigrationConflicts(sourcePath, destPath);
     migrations.push({ sourcePath, destPath, relativePath });
   }
@@ -11375,12 +11325,12 @@ async function withMigratedInstallState(installPath, stateRoot, relativePaths, o
 }
 function getNpmModulesRoot(installRoot, scope = "local") {
   if (scope === "global") {
-    return import_path6.default.join(installRoot, "lib", "node_modules");
+    return import_path5.default.join(installRoot, "lib", "node_modules");
   }
-  return import_path6.default.join(installRoot, "node_modules");
+  return import_path5.default.join(installRoot, "node_modules");
 }
 function getNpmPackageJsonPath(installRoot, packageName, scope = "local") {
-  return import_path6.default.join(getNpmModulesRoot(installRoot, scope), packageName, "package.json");
+  return import_path5.default.join(getNpmModulesRoot(installRoot, scope), packageName, "package.json");
 }
 function discoverNpmBins(installRoot, packageName, scope = "local") {
   try {
@@ -11424,8 +11374,8 @@ async function withRuntimeInstallLock(pkg, install) {
     return install();
   }
   const installPath = getInstallPathForPackage(pkg);
-  import_fs5.default.mkdirSync(import_path6.default.dirname(installPath), { recursive: true });
-  const lockPath = import_path6.default.join(import_path6.default.dirname(installPath), `.${import_path6.default.basename(installPath)}.runtime-install.lock`);
+  import_fs5.default.mkdirSync(import_path5.default.dirname(installPath), { recursive: true });
+  const lockPath = import_path5.default.join(import_path5.default.dirname(installPath), `.${import_path5.default.basename(installPath)}.runtime-install.lock`);
   let descriptor;
   try {
     descriptor = import_fs5.default.openSync(lockPath, "wx", 384);
@@ -11613,9 +11563,9 @@ async function installBinaryStack(pkg, installPath, options = {}) {
   const platform = platforms[platformArch];
   const { url, sha256: sha2563, extractType = "tar.gz" } = platform;
   const binaryName = platform.binary || pkg.command?.[0]?.replace(/^\.\//, "") || pkg.id;
-  const cacheDir = import_path6.default.join(PATHS.cache, "downloads");
+  const cacheDir = import_path5.default.join(PATHS.cache, "downloads");
   import_fs5.default.mkdirSync(cacheDir, { recursive: true });
-  const tempFile = import_path6.default.join(cacheDir, `${pkg.id}-${platformArch}.download`);
+  const tempFile = import_path5.default.join(cacheDir, `${pkg.id}-${platformArch}.download`);
   try {
     onProgress?.({ phase: "downloading", package: pkg.id, detail: `Downloading binary for ${platformArch}` });
     const response = await fetch(url);
@@ -11632,18 +11582,18 @@ async function installBinaryStack(pkg, installPath, options = {}) {
     }
     onProgress?.({ phase: "extracting", package: pkg.id });
     if (extractType === "none") {
-      const destPath = import_path6.default.join(installPath, binaryName);
+      const destPath = import_path5.default.join(installPath, binaryName);
       import_fs5.default.copyFileSync(tempFile, destPath);
     } else {
       runCommandPlan(createArchiveExtractCommand(extractType, tempFile, installPath), { stdio: "pipe" });
     }
-    const binaryPath = import_path6.default.join(installPath, binaryName);
+    const binaryPath = import_path5.default.join(installPath, binaryName);
     if (!import_fs5.default.existsSync(binaryPath)) {
       const entries = import_fs5.default.readdirSync(installPath, { withFileTypes: true });
       let found = false;
       for (const entry of entries) {
         if (entry.isDirectory()) {
-          const nested = import_path6.default.join(installPath, entry.name, binaryName);
+          const nested = import_path5.default.join(installPath, entry.name, binaryName);
           if (import_fs5.default.existsSync(nested)) {
             import_fs5.default.renameSync(nested, binaryPath);
             found = true;
@@ -11691,12 +11641,12 @@ async function installSinglePackage(pkg, options = {}) {
   if (pkg.kind === "runtime" || pkg.kind === "binary") {
     onProgress?.({ phase: "downloading", package: pkg.id });
     if (pkg.installType === "native-installer" && pkg.nativeInstaller) {
-      const homedir3 = import_os3.default.homedir();
-      const nativeBin = pkg.nativeBinPath ? import_path6.default.join(homedir3, pkg.nativeBinPath) : null;
+      const homedir3 = import_os2.default.homedir();
+      const nativeBin = pkg.nativeBinPath ? import_path5.default.join(homedir3, pkg.nativeBinPath) : null;
       if (nativeBin && import_fs5.default.existsSync(nativeBin) && !force) {
         console.log(`  Found ${pkg.name} at ${nativeBin}`);
         if (!import_fs5.default.existsSync(installPath)) import_fs5.default.mkdirSync(installPath, { recursive: true });
-        import_fs5.default.writeFileSync(import_path6.default.join(installPath, "manifest.json"), JSON.stringify({
+        import_fs5.default.writeFileSync(import_path5.default.join(installPath, "manifest.json"), JSON.stringify({
           id: pkg.id,
           kind: pkg.kind,
           name: pkgName,
@@ -11712,7 +11662,7 @@ async function installSinglePackage(pkg, options = {}) {
           if (which2 && import_fs5.default.existsSync(which2)) {
             console.log(`  Found ${pkg.name} in PATH: ${which2}`);
             if (!import_fs5.default.existsSync(installPath)) import_fs5.default.mkdirSync(installPath, { recursive: true });
-            import_fs5.default.writeFileSync(import_path6.default.join(installPath, "manifest.json"), JSON.stringify({
+            import_fs5.default.writeFileSync(import_path5.default.join(installPath, "manifest.json"), JSON.stringify({
               id: pkg.id,
               kind: pkg.kind,
               name: pkgName,
@@ -11743,7 +11693,7 @@ async function installSinglePackage(pkg, options = {}) {
         throw new Error(`Installation completed but ${pkgName} binary not found. You may need to restart your shell.`);
       }
       if (!import_fs5.default.existsSync(installPath)) import_fs5.default.mkdirSync(installPath, { recursive: true });
-      import_fs5.default.writeFileSync(import_path6.default.join(installPath, "manifest.json"), JSON.stringify({
+      import_fs5.default.writeFileSync(import_path5.default.join(installPath, "manifest.json"), JSON.stringify({
         id: pkg.id,
         kind: pkg.kind,
         name: pkgName,
@@ -11770,8 +11720,8 @@ async function installSinglePackage(pkg, options = {}) {
         }
         onProgress?.({ phase: "installing", package: pkg.id, message: `npm install ${pkg.npmPackage}` });
         const resourcesPath = process.env.RESOURCES_PATH;
-        const npmCmd = boundNpm || (resourcesPath ? import_path6.default.join(resourcesPath, "bundled-runtimes", "node", "bin", "npm") : await findNpmExecutable());
-        if (!import_fs5.default.existsSync(import_path6.default.join(installPath, "package.json"))) {
+        const npmCmd = boundNpm || (resourcesPath ? import_path5.default.join(resourcesPath, "bundled-runtimes", "node", "bin", "npm") : await findNpmExecutable());
+        if (!import_fs5.default.existsSync(import_path5.default.join(installPath, "package.json"))) {
           runCommandPlan(createNpmInitCommand(npmCmd), {
             cwd: installPath,
             stdio: "pipe",
@@ -11807,12 +11757,12 @@ async function installSinglePackage(pkg, options = {}) {
         }
         if (pkg.postInstall) {
           onProgress?.({ phase: "postInstall", package: pkg.id, message: pkg.postInstall });
-          const binDir = import_path6.default.join(installPath, "node_modules", ".bin");
+          const binDir = import_path5.default.join(installPath, "node_modules", ".bin");
           runCommandPlan(createPostInstallCommand(pkg.postInstall, binDir), {
             cwd: installPath,
             stdio: "pipe",
             env: buildNodeToolEnv(npmCmd, {
-              PATH: `${binDir}${import_path6.default.delimiter}${process.env.PATH || ""}`
+              PATH: `${binDir}${import_path5.default.delimiter}${process.env.PATH || ""}`
             })
           });
         }
@@ -11841,7 +11791,7 @@ async function installSinglePackage(pkg, options = {}) {
           source: pkg.source || { type: "npm" }
         };
         import_fs5.default.writeFileSync(
-          import_path6.default.join(installPath, "manifest.json"),
+          import_path5.default.join(installPath, "manifest.json"),
           JSON.stringify(manifest, null, 2)
         );
         if (withShims) {
@@ -11880,10 +11830,10 @@ async function installSinglePackage(pkg, options = {}) {
           pipPackage: pkg.pipPackage,
           installedAt: (/* @__PURE__ */ new Date()).toISOString(),
           source: usedUv ? "uv" : "pip",
-          venvPath: import_path6.default.join(installPath, "venv")
+          venvPath: import_path5.default.join(installPath, "venv")
         };
         import_fs5.default.writeFileSync(
-          import_path6.default.join(installPath, "manifest.json"),
+          import_path5.default.join(installPath, "manifest.json"),
           JSON.stringify(manifest, null, 2)
         );
         if (withShims) {
@@ -11949,7 +11899,7 @@ async function installSinglePackage(pkg, options = {}) {
         await downloadTool(pkgName, installPath, {
           onProgress: (p) => onProgress?.({ ...p, package: pkg.id })
         });
-        const manifestPath = import_path6.default.join(installPath, "manifest.json");
+        const manifestPath = import_path5.default.join(installPath, "manifest.json");
         const manifest = JSON.parse(import_fs5.default.readFileSync(manifestPath, "utf-8"));
         if (withShims) {
           await createShimsForTool({
@@ -11982,7 +11932,7 @@ async function installSinglePackage(pkg, options = {}) {
       import_fs5.default.mkdirSync(installPath, { recursive: true });
       await installBinaryStack(pkg, installPath, { onProgress });
       import_fs5.default.writeFileSync(
-        import_path6.default.join(installPath, "manifest.json"),
+        import_path5.default.join(installPath, "manifest.json"),
         JSON.stringify(pkg, null, 2)
       );
       return { success: true, id: pkg.id, path: installPath };
@@ -11995,10 +11945,10 @@ async function installSinglePackage(pkg, options = {}) {
     }
   }
   if (pkg.source?.type === "github") {
-    const parent = import_path6.default.dirname(installPath);
-    const base = import_path6.default.basename(installPath).replace(/[^a-zA-Z0-9_.-]/g, "_");
-    const stagingPath = import_path6.default.join(parent, `.${base}.github-stage-${process.pid}-${Date.now()}`);
-    const backupPath = import_path6.default.join(parent, `.${base}.github-backup-${process.pid}-${Date.now()}`);
+    const parent = import_path5.default.dirname(installPath);
+    const base = import_path5.default.basename(installPath).replace(/[^a-zA-Z0-9_.-]/g, "_");
+    const stagingPath = import_path5.default.join(parent, `.${base}.github-stage-${process.pid}-${Date.now()}`);
+    const backupPath = import_path5.default.join(parent, `.${base}.github-backup-${process.pid}-${Date.now()}`);
     import_fs5.default.mkdirSync(parent, { recursive: true });
     let previousInstallExisted = false;
     let installedStaging = false;
@@ -12052,7 +12002,7 @@ async function installSinglePackage(pkg, options = {}) {
     const installFromRegistry = async () => {
       await downloadPackage(pkg, installPath, { onProgress });
       if (!SINGLE_FILE_KINDS2.has(pkg.kind)) {
-        const manifestPath = import_path6.default.join(installPath, "manifest.json");
+        const manifestPath = import_path5.default.join(installPath, "manifest.json");
         if (!import_fs5.default.existsSync(manifestPath)) {
           import_fs5.default.writeFileSync(
             manifestPath,
@@ -12110,7 +12060,7 @@ async function uninstallPackage(id) {
     let bins = [];
     let manifest = null;
     if (!SINGLE_FILE_KINDS2.has(kind)) {
-      const manifestPath = import_path6.default.join(installPath, "manifest.json");
+      const manifestPath = import_path5.default.join(installPath, "manifest.json");
       if (import_fs5.default.existsSync(manifestPath)) {
         try {
           manifest = JSON.parse(import_fs5.default.readFileSync(manifestPath, "utf-8"));
@@ -12154,7 +12104,7 @@ async function uninstallPackage(id) {
     }
     const lockDir = kind === "binary" ? "binaries" : kind === "npm" ? "npms" : kind + "s";
     const lockName = name.replace(/\//g, "__").replace(/^@/, "");
-    const lockPath = import_path6.default.join(PATHS.locks, lockDir, `${lockName}.lock.yaml`);
+    const lockPath = import_path5.default.join(PATHS.locks, lockDir, `${lockName}.lock.yaml`);
     if (import_fs5.default.existsSync(lockPath)) {
       import_fs5.default.unlinkSync(lockPath);
     }
@@ -12165,7 +12115,7 @@ async function uninstallPackage(id) {
 }
 async function installFromLocal(dir, options = {}) {
   ensureDirectories();
-  const manifestPath = import_path6.default.join(dir, "stack.yaml") || import_path6.default.join(dir, "manifest.yaml");
+  const manifestPath = import_path5.default.join(dir, "stack.yaml") || import_path5.default.join(dir, "manifest.yaml");
   if (!import_fs5.default.existsSync(manifestPath)) {
     throw new Error(`No manifest found in ${dir}`);
   }
@@ -12188,7 +12138,7 @@ async function installFromLocal(dir, options = {}) {
     sourcePath: dir
   };
   import_fs5.default.writeFileSync(
-    import_path6.default.join(installPath, ".install-meta.json"),
+    import_path5.default.join(installPath, ".install-meta.json"),
     JSON.stringify(meta, null, 2)
   );
   return { success: true, id, path: installPath };
@@ -12197,8 +12147,8 @@ async function copyDirectory(src, dest) {
   import_fs5.default.mkdirSync(dest, { recursive: true });
   const entries = import_fs5.default.readdirSync(src, { withFileTypes: true });
   for (const entry of entries) {
-    const srcPath = import_path6.default.join(src, entry.name);
-    const destPath = import_path6.default.join(dest, entry.name);
+    const srcPath = import_path5.default.join(src, entry.name);
+    const destPath = import_path5.default.join(dest, entry.name);
     if (entry.isDirectory()) {
       if (entry.name !== "node_modules" && entry.name !== ".git") {
         await copyDirectory(srcPath, destPath);
@@ -12226,12 +12176,12 @@ function installedPackageDirectories(dir, entries, kind) {
   const directories = [];
   for (const entry of entries) {
     if (!entry.isDirectory() || entry.name.startsWith(".")) continue;
-    const packagePath = import_path6.default.join(dir, entry.name);
+    const packagePath = import_path5.default.join(dir, entry.name);
     directories.push({ name: entry.name, packagePath, idKind: kind });
     if (kind === "binary" && entry.name === "npm") {
       for (const child of import_fs5.default.readdirSync(packagePath, { withFileTypes: true })) {
         if (!child.isDirectory() || child.name.startsWith(".")) continue;
-        directories.push({ name: child.name, packagePath: import_path6.default.join(packagePath, child.name), idKind: "npm" });
+        directories.push({ name: child.name, packagePath: import_path5.default.join(packagePath, child.name), idKind: "npm" });
       }
     }
   }
@@ -12295,9 +12245,9 @@ async function listInstalled(kind) {
     if (k === "prompt" || k === "workflow") {
       const extensions = k === "workflow" ? WORKFLOW_EXTENSIONS : [".md"];
       for (const entry of entries) {
-        const extension = import_path6.default.extname(entry.name);
+        const extension = import_path5.default.extname(entry.name);
         if (!entry.isFile() || !extensions.includes(extension) || entry.name.startsWith(".")) continue;
-        const filePath = import_path6.default.join(dir, entry.name);
+        const filePath = import_path5.default.join(dir, entry.name);
         const name = entry.name.slice(0, -extension.length);
         try {
           const metadata = extractSingleFileMetadata(filePath, k);
@@ -12330,8 +12280,8 @@ async function listInstalled(kind) {
     }
     for (const entry of installedPackageDirectories(dir, entries, k)) {
       const pkgDir = entry.packagePath;
-      const manifestPath = import_path6.default.join(pkgDir, "manifest.json");
-      const runtimePath = import_path6.default.join(pkgDir, "runtime.json");
+      const manifestPath = import_path5.default.join(pkgDir, "manifest.json");
+      const runtimePath = import_path5.default.join(pkgDir, "runtime.json");
       if (import_fs5.default.existsSync(manifestPath)) {
         const manifest = JSON.parse(import_fs5.default.readFileSync(manifestPath, "utf-8"));
         const packageId = normalizeInstalledPackageId(entry.idKind, manifest.id, entry.name);
@@ -12391,18 +12341,18 @@ async function installStackDependencies(stackPath, onProgress, options = {}) {
   const nodeDepsPaths = [
     stackPath,
     // Flat layout: package.json at stack root
-    import_path6.default.join(stackPath, "node")
+    import_path5.default.join(stackPath, "node")
     // Structured layout: node/package.json
   ];
   for (const nodePath of nodeDepsPaths) {
-    const packageJsonPath = import_path6.default.join(nodePath, "package.json");
+    const packageJsonPath = import_path5.default.join(nodePath, "package.json");
     if (!import_fs5.default.existsSync(packageJsonPath)) continue;
     onProgress?.({ phase: "installing-deps", message: "Installing Node.js dependencies..." });
     let installedWithPnpm = false;
     try {
       const pnpmCmd = await findPnpmExecutable();
       if (pnpmCmd) {
-        const pnpmStore = import_path6.default.join(PATHS.cache, "pnpm");
+        const pnpmStore = import_path5.default.join(PATHS.cache, "pnpm");
         import_fs5.default.mkdirSync(pnpmStore, { recursive: true });
         runCommandPlan(createStackDependencyInstallCommand("pnpm", pnpmCmd, {
           storeDir: pnpmStore,
@@ -12439,11 +12389,11 @@ async function installStackDependencies(stackPath, onProgress, options = {}) {
   const pythonDepsPaths = [
     stackPath,
     // Flat layout: requirements.txt at stack root
-    import_path6.default.join(stackPath, "python")
+    import_path5.default.join(stackPath, "python")
     // Structured layout: python/requirements.txt
   ];
   for (const pythonPath of pythonDepsPaths) {
-    const requirementsPath = import_path6.default.join(pythonPath, "requirements.txt");
+    const requirementsPath = import_path5.default.join(pythonPath, "requirements.txt");
     if (!import_fs5.default.existsSync(requirementsPath)) continue;
     if (failClosed && !allowScripts) {
       throw new Error(
@@ -12461,14 +12411,14 @@ async function installStackDependencies(stackPath, onProgress, options = {}) {
 }
 function buildNodeToolEnv(toolCmd, extraEnv = {}) {
   const env = { ...process.env, ...extraEnv };
-  if (!import_path6.default.isAbsolute(toolCmd)) {
+  if (!import_path5.default.isAbsolute(toolCmd)) {
     return env;
   }
-  const toolBinDir = import_path6.default.dirname(toolCmd);
+  const toolBinDir = import_path5.default.dirname(toolCmd);
   const basePath = env.PATH || "";
   return {
     ...env,
-    PATH: [toolBinDir, basePath].join(import_path6.default.delimiter)
+    PATH: [toolBinDir, basePath].join(import_path5.default.delimiter)
   };
 }
 async function findNpmExecutable() {
@@ -12476,12 +12426,12 @@ async function findNpmExecutable() {
   const arch = process.arch === "arm64" ? "arm64" : "x64";
   const binDir = isWindows ? "" : "bin";
   const exe = isWindows ? "npm.cmd" : "npm";
-  const bundledNodeBase = import_path6.default.join(PATHS.runtimes, "node");
-  const archSpecificNpm = import_path6.default.join(bundledNodeBase, arch, binDir, exe);
+  const bundledNodeBase = import_path5.default.join(PATHS.runtimes, "node");
+  const archSpecificNpm = import_path5.default.join(bundledNodeBase, arch, binDir, exe);
   if (import_fs5.default.existsSync(archSpecificNpm)) {
     return archSpecificNpm;
   }
-  const flatNpm = import_path6.default.join(bundledNodeBase, binDir, exe);
+  const flatNpm = import_path5.default.join(bundledNodeBase, binDir, exe);
   if (import_fs5.default.existsSync(flatNpm)) {
     return flatNpm;
   }
@@ -12492,12 +12442,12 @@ async function findPnpmExecutable() {
   const arch = process.arch === "arm64" ? "arm64" : "x64";
   const binDir = isWindows ? "" : "bin";
   const exe = isWindows ? "pnpm.cmd" : "pnpm";
-  const bundledNodeBase = import_path6.default.join(PATHS.runtimes, "node");
-  const archSpecificPnpm = import_path6.default.join(bundledNodeBase, arch, binDir, exe);
+  const bundledNodeBase = import_path5.default.join(PATHS.runtimes, "node");
+  const archSpecificPnpm = import_path5.default.join(bundledNodeBase, arch, binDir, exe);
   if (import_fs5.default.existsSync(archSpecificPnpm)) {
     return archSpecificPnpm;
   }
-  const flatPnpm = import_path6.default.join(bundledNodeBase, binDir, exe);
+  const flatPnpm = import_path5.default.join(bundledNodeBase, binDir, exe);
   if (import_fs5.default.existsSync(flatPnpm)) {
     return flatPnpm;
   }
@@ -12513,12 +12463,12 @@ async function findPythonExecutable() {
   const arch = process.arch === "arm64" ? "arm64" : "x64";
   const binDir = isWindows ? "" : "bin";
   const exe = isWindows ? "python.exe" : "python3";
-  const bundledPythonBase = import_path6.default.join(PATHS.runtimes, "python");
-  const archSpecificPython = import_path6.default.join(bundledPythonBase, arch, binDir, exe);
+  const bundledPythonBase = import_path5.default.join(PATHS.runtimes, "python");
+  const archSpecificPython = import_path5.default.join(bundledPythonBase, arch, binDir, exe);
   if (import_fs5.default.existsSync(archSpecificPython)) {
     return archSpecificPython;
   }
-  const flatPython = import_path6.default.join(bundledPythonBase, binDir, exe);
+  const flatPython = import_path5.default.join(bundledPythonBase, binDir, exe);
   if (import_fs5.default.existsSync(flatPython)) {
     return flatPython;
   }
@@ -12527,7 +12477,7 @@ async function findPythonExecutable() {
 function findUvExecutable() {
   const isWindows = process.platform === "win32";
   const exe = isWindows ? "uv.exe" : "uv";
-  const uvPath = import_path6.default.join(PATHS.binaries, "uv", exe);
+  const uvPath = import_path5.default.join(PATHS.binaries, "uv", exe);
   if (import_fs5.default.existsSync(uvPath)) {
     return uvPath;
   }
@@ -12560,27 +12510,27 @@ async function installPythonPackage(installPath, pipPackage, onProgress) {
   const validatedPipPackage = assertPipPackageSpec(pipPackage);
   if (uvCmd) {
     onProgress?.({ phase: "installing", message: `uv pip install ${pipPackage}` });
-    runCommandPlan({ command: uvCmd, args: ["venv", import_path6.default.join(installPath, "venv")] }, { stdio: "pipe" });
+    runCommandPlan({ command: uvCmd, args: ["venv", import_path5.default.join(installPath, "venv")] }, { stdio: "pipe" });
     runCommandPlan({
       command: uvCmd,
-      args: ["pip", "install", "--python", import_path6.default.join(installPath, "venv", "bin", "python"), validatedPipPackage]
+      args: ["pip", "install", "--python", import_path5.default.join(installPath, "venv", "bin", "python"), validatedPipPackage]
     }, { stdio: "pipe" });
     return { usedUv: true };
   } else {
     onProgress?.({ phase: "installing", message: `pip install ${pipPackage}` });
     const pythonCmd = await findPythonExecutable();
-    runCommandPlan({ command: pythonCmd, args: ["-m", "venv", import_path6.default.join(installPath, "venv")] }, { stdio: "pipe" });
-    runCommandPlan(createPipInstallCommand(import_path6.default.join(installPath, "venv", "bin", "pip"), validatedPipPackage), { stdio: "pipe" });
+    runCommandPlan({ command: pythonCmd, args: ["-m", "venv", import_path5.default.join(installPath, "venv")] }, { stdio: "pipe" });
+    runCommandPlan(createPipInstallCommand(import_path5.default.join(installPath, "venv", "bin", "pip"), validatedPipPackage), { stdio: "pipe" });
     return { usedUv: false };
   }
 }
 async function installPythonRequirements(pythonPath, onProgress) {
   const uvCmd = findUvExecutable();
   const isWindows = process.platform === "win32";
-  const venvPython = isWindows ? import_path6.default.join(pythonPath, "venv", "Scripts", "python.exe") : import_path6.default.join(pythonPath, "venv", "bin", "python");
+  const venvPython = isWindows ? import_path5.default.join(pythonPath, "venv", "Scripts", "python.exe") : import_path5.default.join(pythonPath, "venv", "bin", "python");
   if (uvCmd) {
     onProgress?.({ phase: "installing-deps", message: "Installing Python dependencies with uv..." });
-    runCommandPlan({ command: uvCmd, args: ["venv", import_path6.default.join(pythonPath, "venv")] }, {
+    runCommandPlan({ command: uvCmd, args: ["venv", import_path5.default.join(pythonPath, "venv")] }, {
       cwd: pythonPath,
       stdio: "pipe"
     });
@@ -12604,18 +12554,18 @@ async function installPythonRequirements(pythonPath, onProgress) {
     return { usedUv: false };
   }
 }
-var import_fs5, import_os3, import_path6, import_child_process2, import_promises, import_fs6, SINGLE_FILE_KINDS2, WORKFLOW_EXTENSIONS, DEFAULT_STACK_STATE_PATHS, NPM_PACKAGE_PATTERN, PIP_PACKAGE_PATTERN, SHELL_CONTROL_PATTERN;
+var import_fs5, import_os2, import_path5, import_child_process2, import_promises, import_fs6, SINGLE_FILE_KINDS2, WORKFLOW_EXTENSIONS, DEFAULT_STACK_STATE_PATHS, NPM_PACKAGE_PATTERN, PIP_PACKAGE_PATTERN, SHELL_CONTROL_PATTERN;
 var init_installer = __esm({
   "packages/core/src/installer.js"() {
     import_fs5 = __toESM(require("fs"), 1);
-    import_os3 = __toESM(require("os"), 1);
-    import_path6 = __toESM(require("path"), 1);
+    import_os2 = __toESM(require("os"), 1);
+    import_path5 = __toESM(require("path"), 1);
     import_child_process2 = require("child_process");
     import_promises = require("stream/promises");
     import_fs6 = require("fs");
     init_package_metadata();
     init_src();
-    init_src3();
+    init_src2();
     init_resolver();
     init_lockfile();
     init_shims();
@@ -12633,7 +12583,7 @@ var init_installer = __esm({
 // packages/core/src/deps.js
 function checkRuntime(runtime) {
   const name = runtime.replace(/^runtime:/, "");
-  const rudiPath = import_path7.default.join(PATHS.runtimes, name);
+  const rudiPath = import_path6.default.join(PATHS.runtimes, name);
   if (import_fs7.default.existsSync(rudiPath)) {
     const binPath = getBinPath(rudiPath, name);
     if (binPath && import_fs7.default.existsSync(binPath)) {
@@ -12651,7 +12601,7 @@ function checkRuntime(runtime) {
 }
 function checkBinary(binary) {
   const name = binary.replace(/^binary:/, "");
-  const rudiPath = import_path7.default.join(PATHS.binaries, name);
+  const rudiPath = import_path6.default.join(PATHS.binaries, name);
   if (import_fs7.default.existsSync(rudiPath)) {
     const binPath = getBinPath(rudiPath, name);
     if (binPath && import_fs7.default.existsSync(binPath)) {
@@ -12731,11 +12681,11 @@ function getBinPath(baseDir, name) {
     yq: "yq"
   };
   const exe = exeMap[name] || name;
-  const archPath = import_path7.default.join(baseDir, arch, "bin", exe + ext);
+  const archPath = import_path6.default.join(baseDir, arch, "bin", exe + ext);
   if (import_fs7.default.existsSync(archPath)) return archPath;
-  const flatPath = import_path7.default.join(baseDir, "bin", exe + ext);
+  const flatPath = import_path6.default.join(baseDir, "bin", exe + ext);
   if (import_fs7.default.existsSync(flatPath)) return flatPath;
-  const directPath = import_path7.default.join(baseDir, exe + ext);
+  const directPath = import_path6.default.join(baseDir, exe + ext);
   if (import_fs7.default.existsSync(directPath)) return directPath;
   return null;
 }
@@ -12840,14 +12790,14 @@ async function getAllDepsFromRegistry() {
   });
   return { runtimes, binaries };
 }
-var import_fs7, import_path7, import_child_process3;
+var import_fs7, import_path6, import_child_process3;
 var init_deps = __esm({
   "packages/core/src/deps.js"() {
     import_fs7 = __toESM(require("fs"), 1);
-    import_path7 = __toESM(require("path"), 1);
+    import_path6 = __toESM(require("path"), 1);
     import_child_process3 = require("child_process");
     init_src();
-    init_src3();
+    init_src2();
   }
 });
 
@@ -12872,7 +12822,7 @@ function createLaunchConfig(command, runtime, stackPath) {
       throw new Error("Binary runtime requires a command");
     }
     const bin2 = command[0].replace(/^\.\//, "");
-    const binaryPath = path11.isAbsolute(command[0]) ? command[0] : path11.join(stackPath, bin2);
+    const binaryPath = path10.isAbsolute(command[0]) ? command[0] : path10.join(stackPath, bin2);
     return { bin: binaryPath, args: command.slice(1), cwd: stackPath };
   }
   if (!command || command.length === 0) {
@@ -12905,16 +12855,16 @@ function createLaunchConfig(command, runtime, stackPath) {
 function getDefaultRuntimeBin(runtime) {
   const platform = getPlatform();
   if (runtime === "node") {
-    return platform === "win32" ? path11.join(PATHS.runtimes, "node", "node.exe") : path11.join(PATHS.runtimes, "node", "bin", "node");
+    return platform === "win32" ? path10.join(PATHS.runtimes, "node", "node.exe") : path10.join(PATHS.runtimes, "node", "bin", "node");
   }
   if (runtime === "python") {
-    return platform === "win32" ? path11.join(PATHS.runtimes, "python", "python.exe") : path11.join(PATHS.runtimes, "python", "bin", "python3");
+    return platform === "win32" ? path10.join(PATHS.runtimes, "python", "python.exe") : path10.join(PATHS.runtimes, "python", "bin", "python3");
   }
   return runtime;
 }
 function getDefaultNpxBin() {
   const platform = getPlatform();
-  return platform === "win32" ? path11.join(PATHS.runtimes, "node", "npx.cmd") : path11.join(PATHS.runtimes, "node", "bin", "npx");
+  return platform === "win32" ? path10.join(PATHS.runtimes, "node", "npx.cmd") : path10.join(PATHS.runtimes, "node", "bin", "npx");
 }
 function acquireLock(timeoutMs = LOCK_TIMEOUT_MS) {
   const startTime = Date.now();
@@ -13069,7 +13019,7 @@ function addRuntime(runtimeId, runtimeInfo) {
     }
     config.runtimes[runtimeId] = {
       path: runtimeInfo.path,
-      bin: path11.join(runtimeInfo.path, bin),
+      bin: path10.join(runtimeInfo.path, bin),
       version: runtimeInfo.version
     };
   });
@@ -13089,15 +13039,15 @@ function updateSecretStatus(secretName, configured, provider) {
     }
   });
 }
-var fs10, path11, RUDI_JSON_PATH, RUDI_JSON_TMP, RUDI_JSON_LOCK, CONFIG_MODE, LOCK_TIMEOUT_MS;
+var fs10, path10, RUDI_JSON_PATH, RUDI_JSON_TMP, RUDI_JSON_LOCK, CONFIG_MODE, LOCK_TIMEOUT_MS;
 var init_rudi_config = __esm({
   "packages/core/src/rudi-config.js"() {
     fs10 = __toESM(require("fs"), 1);
-    path11 = __toESM(require("path"), 1);
+    path10 = __toESM(require("path"), 1);
     init_src();
-    RUDI_JSON_PATH = path11.join(RUDI_HOME, "rudi.json");
-    RUDI_JSON_TMP = path11.join(RUDI_HOME, "rudi.json.tmp");
-    RUDI_JSON_LOCK = path11.join(RUDI_HOME, "rudi.json.lock");
+    RUDI_JSON_PATH = path10.join(RUDI_HOME, "rudi.json");
+    RUDI_JSON_TMP = path10.join(RUDI_HOME, "rudi.json.tmp");
+    RUDI_JSON_LOCK = path10.join(RUDI_HOME, "rudi.json.lock");
     CONFIG_MODE = 384;
     LOCK_TIMEOUT_MS = 5e3;
   }
@@ -13135,18 +13085,18 @@ function existingDirectory(dirPath) {
 function getRudiExecutionPathEntries() {
   const entries = [PATHS.bins];
   for (const runtimeBin of [
-    path12.join(RUDI_HOME, "runtimes", "node", "bin"),
-    path12.join(RUDI_HOME, "runtimes", "python", "bin")
+    path11.join(RUDI_HOME, "runtimes", "node", "bin"),
+    path11.join(RUDI_HOME, "runtimes", "python", "bin")
   ]) {
     if (existingDirectory(runtimeBin)) {
       entries.push(runtimeBin);
     }
   }
-  const binariesRoot = path12.join(RUDI_HOME, "binaries");
+  const binariesRoot = path11.join(RUDI_HOME, "binaries");
   if (existingDirectory(binariesRoot)) {
     for (const entry of fs11.readdirSync(binariesRoot, { withFileTypes: true })) {
       if (entry.isDirectory()) {
-        entries.push(path12.join(binariesRoot, entry.name));
+        entries.push(path11.join(binariesRoot, entry.name));
       }
     }
   }
@@ -13155,12 +13105,12 @@ function getRudiExecutionPathEntries() {
 function prependRudiExecutionPath(env) {
   const seen = /* @__PURE__ */ new Set();
   const entries = [];
-  for (const entry of [...getRudiExecutionPathEntries(), ...(env.PATH || "").split(path12.delimiter)]) {
+  for (const entry of [...getRudiExecutionPathEntries(), ...(env.PATH || "").split(path11.delimiter)]) {
     if (!entry || seen.has(entry)) continue;
     seen.add(entry);
     entries.push(entry);
   }
-  env.PATH = entries.join(path12.delimiter);
+  env.PATH = entries.join(path11.delimiter);
 }
 async function discoverStackTools(stackId, stackConfig, options = {}) {
   const { timeout = REQUEST_TIMEOUT_MS, log = () => {
@@ -13444,7 +13394,7 @@ function readToolIndex() {
   }
 }
 function writeToolIndex(index) {
-  const cacheDir = path12.dirname(TOOL_INDEX_PATH);
+  const cacheDir = path11.dirname(TOOL_INDEX_PATH);
   if (!fs11.existsSync(cacheDir)) {
     fs11.mkdirSync(cacheDir, { recursive: true });
   }
@@ -13514,18 +13464,18 @@ async function indexAllStacks(options = {}) {
   writeToolIndex(index);
   return { indexed, failed, index };
 }
-var import_child_process4, fs11, path12, readline, TOOL_INDEX_PATH, TOOL_INDEX_TMP, SECRETS_PATH, REQUEST_TIMEOUT_MS, PROTOCOL_VERSION, WINDOWS_CLEANUP_TIMEOUT_MS, WINDOWS_DESCENDANT_SWEEP_SCRIPT;
+var import_child_process4, fs11, path11, readline, TOOL_INDEX_PATH, TOOL_INDEX_TMP, SECRETS_PATH, REQUEST_TIMEOUT_MS, PROTOCOL_VERSION, WINDOWS_CLEANUP_TIMEOUT_MS, WINDOWS_DESCENDANT_SWEEP_SCRIPT;
 var init_tool_index = __esm({
   "packages/core/src/tool-index.js"() {
     import_child_process4 = require("child_process");
     fs11 = __toESM(require("fs"), 1);
-    path12 = __toESM(require("path"), 1);
+    path11 = __toESM(require("path"), 1);
     readline = __toESM(require("readline"), 1);
     init_src();
     init_rudi_config();
-    TOOL_INDEX_PATH = path12.join(RUDI_HOME, "cache", "tool-index.json");
-    TOOL_INDEX_TMP = path12.join(RUDI_HOME, "cache", "tool-index.json.tmp");
-    SECRETS_PATH = path12.join(RUDI_HOME, "secrets.json");
+    TOOL_INDEX_PATH = path11.join(RUDI_HOME, "cache", "tool-index.json");
+    TOOL_INDEX_TMP = path11.join(RUDI_HOME, "cache", "tool-index.json.tmp");
+    SECRETS_PATH = path11.join(RUDI_HOME, "secrets.json");
     REQUEST_TIMEOUT_MS = 15e3;
     PROTOCOL_VERSION = "2024-11-05";
     WINDOWS_CLEANUP_TIMEOUT_MS = 2e3;
@@ -13597,7 +13547,7 @@ async function registerSystemBinary(name, options = {}) {
     }
   };
   import_fs8.default.writeFileSync(
-    import_path8.default.join(installPath, "manifest.json"),
+    import_path7.default.join(installPath, "manifest.json"),
     JSON.stringify(manifest, null, 2)
   );
   try {
@@ -13620,7 +13570,7 @@ async function registerSystemBinary(name, options = {}) {
 }
 function isSystemBinaryRegistered(name) {
   const installPath = getPackagePath(`binary:${name}`);
-  const manifestPath = import_path8.default.join(installPath, "manifest.json");
+  const manifestPath = import_path7.default.join(installPath, "manifest.json");
   if (!import_fs8.default.existsSync(manifestPath)) {
     return false;
   }
@@ -13645,7 +13595,7 @@ function getDefaultSearchPaths() {
 }
 function findSystemBinary(name, searchPaths) {
   for (const searchPath of searchPaths) {
-    const binaryPath = import_path8.default.join(searchPath, name);
+    const binaryPath = import_path7.default.join(searchPath, name);
     if (import_fs8.default.existsSync(binaryPath)) {
       try {
         import_fs8.default.accessSync(binaryPath, import_fs8.default.constants.X_OK);
@@ -13663,7 +13613,7 @@ async function unregisterSystemBinary(name) {
     return { success: false, error: `${name} is not registered` };
   }
   try {
-    const manifestPath = import_path8.default.join(installPath, "manifest.json");
+    const manifestPath = import_path7.default.join(installPath, "manifest.json");
     let bins = [name];
     if (import_fs8.default.existsSync(manifestPath)) {
       const manifest = JSON.parse(import_fs8.default.readFileSync(manifestPath, "utf-8"));
@@ -13680,7 +13630,7 @@ async function unregisterSystemBinary(name) {
 }
 function getSystemBinaryInfo(name) {
   const installPath = getPackagePath(`binary:${name}`);
-  const manifestPath = import_path8.default.join(installPath, "manifest.json");
+  const manifestPath = import_path7.default.join(installPath, "manifest.json");
   if (!import_fs8.default.existsSync(manifestPath)) {
     return null;
   }
@@ -13694,11 +13644,11 @@ function getSystemBinaryInfo(name) {
     return null;
   }
 }
-var import_fs8, import_path8, import_child_process5;
+var import_fs8, import_path7, import_child_process5;
 var init_system_registry = __esm({
   "packages/core/src/system-registry.js"() {
     import_fs8 = __toESM(require("fs"), 1);
-    import_path8 = __toESM(require("path"), 1);
+    import_path7 = __toESM(require("path"), 1);
     import_child_process5 = require("child_process");
     init_src();
     init_shims();
@@ -13713,7 +13663,7 @@ function getSecretsFilePath() {
   return SECRETS_FILE;
 }
 function ensureSecretsFile() {
-  const dir = path14.dirname(SECRETS_FILE);
+  const dir = path13.dirname(SECRETS_FILE);
   if (!fs13.existsSync(dir)) {
     fs13.mkdirSync(dir, { recursive: true });
   }
@@ -13858,16 +13808,16 @@ async function resolveStackSecret(name, stackId, { discovery = false } = {}) {
   }
   throw new Error("1Password resolution failed. Check op installation, sign-in and vault access.");
 }
-var import_node_child_process, import_node_util, fs13, path14, runOp, SECRETS_FILE;
-var init_src4 = __esm({
+var import_node_child_process, import_node_util, fs13, path13, runOp, SECRETS_FILE;
+var init_src3 = __esm({
   "packages/secrets/src/index.js"() {
     import_node_child_process = require("node:child_process");
     import_node_util = require("node:util");
     fs13 = __toESM(require("fs"), 1);
-    path14 = __toESM(require("path"), 1);
+    path13 = __toESM(require("path"), 1);
     init_src();
     runOp = (0, import_node_util.promisify)(import_node_child_process.execFile);
-    SECRETS_FILE = path14.join(PATHS.home, "secrets.json");
+    SECRETS_FILE = path13.join(PATHS.home, "secrets.json");
   }
 });
 
@@ -14173,7 +14123,7 @@ var init_stack_lifecycle = __esm({
   "packages/core/src/stack-lifecycle.js"() {
     import_node_fs4 = __toESM(require("node:fs"), 1);
     import_node_path4 = __toESM(require("node:path"), 1);
-    init_src4();
+    init_src3();
     init_tool_index();
   }
 });
@@ -14292,10 +14242,10 @@ __export(src_exports, {
   writeRudiConfig: () => writeRudiConfig,
   writeToolIndex: () => writeToolIndex
 });
-var init_src5 = __esm({
+var init_src4 = __esm({
   "packages/core/src/index.js"() {
     init_src();
-    init_src3();
+    init_src2();
     init_resolver();
     init_installer();
     init_lockfile();
@@ -17539,8 +17489,8 @@ var require_utils = __commonJS({
       }
       return ind;
     }
-    function removeDotSegments(path67) {
-      let input = path67;
+    function removeDotSegments(path66) {
+      let input = path66;
       const output = [];
       let nextSlash = -1;
       let len = 0;
@@ -17949,8 +17899,8 @@ var require_schemes = __commonJS({
       }
       if (wsComponent.resourceName) {
         const queryIndex = wsComponent.resourceName.indexOf("?");
-        const path67 = queryIndex === -1 ? wsComponent.resourceName : wsComponent.resourceName.slice(0, queryIndex);
-        wsComponent.path = path67 && path67 !== "/" ? path67 : void 0;
+        const path66 = queryIndex === -1 ? wsComponent.resourceName : wsComponent.resourceName.slice(0, queryIndex);
+        wsComponent.path = path66 && path66 !== "/" ? path66 : void 0;
         wsComponent.query = queryIndex === -1 ? void 0 : wsComponent.resourceName.slice(queryIndex + 1);
         wsComponent.resourceName = void 0;
       }
@@ -22144,7 +22094,7 @@ EXAMPLES
 }
 
 // src/commands/search.js
-init_src5();
+init_src4();
 
 // src/commands/package-lifecycle.js
 function formatPackageLifecycleLines(pkg) {
@@ -22168,12 +22118,84 @@ function printPackageLifecycle(pkg, indent = "") {
   }
 }
 
+// src/commands/related-skills.js
+function normalizeSkillId(value) {
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  return trimmed.startsWith("skill:") ? trimmed : trimmed.startsWith("prompt:") ? trimmed.replace(/^prompt:/, "skill:") : trimmed.includes(":") ? null : `skill:${trimmed}`;
+}
+function getOperatorSkillId(pkg) {
+  return normalizeSkillId(pkg?.related?.operatorSkill);
+}
+function formatOperatorSkillLine(pkg, options = {}) {
+  const { label = "Operator skill" } = options;
+  const id = getOperatorSkillId(pkg);
+  if (!id) return null;
+  return `${label}: ${id}`;
+}
+function getRelatedSkillIds(pkg) {
+  const skills = Array.isArray(pkg?.related?.skills) ? pkg.related.skills : [];
+  const ids = [];
+  const seen = /* @__PURE__ */ new Set();
+  for (const value of skills) {
+    const id = normalizeSkillId(value);
+    if (!id || seen.has(id)) continue;
+    seen.add(id);
+    ids.push(id);
+  }
+  return ids;
+}
+function buildRelatedSkillUpdatePlan(resolved, installedPackages = []) {
+  const installedById = new Map(
+    (Array.isArray(installedPackages) ? installedPackages : []).filter((pkg) => typeof pkg?.id === "string" && pkg.kind === "skill" && pkg.source === "rudi").map((pkg) => [pkg.id, pkg])
+  );
+  const relatedSkills = Array.isArray(resolved?.relatedSkills) ? resolved.relatedSkills : [];
+  const selected = [];
+  const notInstalled = [];
+  const seen = /* @__PURE__ */ new Set();
+  for (const relatedSkill of relatedSkills) {
+    const id = normalizeSkillId(relatedSkill?.id);
+    if (!id || seen.has(id)) continue;
+    seen.add(id);
+    const installed = installedById.get(id);
+    if (installed) {
+      selected.push(installed);
+    } else {
+      notInstalled.push(id);
+    }
+  }
+  return {
+    selected,
+    notInstalled
+  };
+}
+function formatRelatedSkillsLine(pkg, options = {}) {
+  const { label = "Related skills" } = options;
+  const operatorSkill = getOperatorSkillId(pkg);
+  const local = new Set(localSkillIds(pkg));
+  const ids = getRelatedSkillIds(pkg).filter((id) => id !== operatorSkill && !local.has(id));
+  if (ids.length === 0) return null;
+  return `${label}: ${ids.join(", ")}`;
+}
+function localSkillIds(pkg) {
+  return Array.isArray(pkg?.related?.localSkills) ? pkg.related.localSkills : [];
+}
+function formatLocalSkillsLine(pkg) {
+  const ids = localSkillIds(pkg);
+  return ids.length ? `Local skills: ${ids.join(", ")}` : null;
+}
+
 // src/commands/skill-display.js
 function printSkillDetails(pkg, indent = "    ") {
   if (!["skill", "stack"].includes(pkg.kind)) return;
   if (pkg.category) console.log(`${indent}Category: ${pkg.category}`);
+  const localSkillsLine = formatLocalSkillsLine(pkg);
+  if (localSkillsLine) console.log(indent + localSkillsLine);
   if (pkg.kind === "skill") {
+    if (pkg.related?.stacks?.length) console.log(`${indent}Related stacks: ${pkg.related.stacks.join(", ")}`);
     console.log(`${indent}Role: ${pkg.skillRole || "unknown"}`);
+    if (pkg.nativeAlias) console.log(`${indent}Native alias: ${pkg.nativeAlias}`);
     if (pkg.operatorFor?.length) console.log(`${indent}Operator for: ${pkg.operatorFor.join(", ")}`);
   }
   for (const [field, label] of [["capabilities", "Capabilities"], ["domains", "Domains"], ["providers", "Providers"]]) {
@@ -22328,14 +22350,14 @@ Total: ${totalCount} package(s) available`);
 // src/commands/install.js
 var fs40 = __toESM(require("fs/promises"), 1);
 var fsSync = __toESM(require("fs"), 1);
-var path43 = __toESM(require("path"), 1);
-init_src5();
+var path42 = __toESM(require("path"), 1);
 init_src4();
+init_src3();
 
 // packages/mcp/src/agents.js
 var import_fs9 = __toESM(require("fs"), 1);
-var import_path9 = __toESM(require("path"), 1);
-var import_os4 = __toESM(require("os"), 1);
+var import_path8 = __toESM(require("path"), 1);
+var import_os3 = __toESM(require("os"), 1);
 var AGENT_CONFIGS = [
   // Claude Desktop (Anthropic)
   {
@@ -22449,10 +22471,10 @@ var AGENT_CONFIGS = [
   }
 ];
 function getAgentConfigPaths(agentConfig) {
-  const home = import_os4.default.homedir();
+  const home = import_os3.default.homedir();
   const platform = process.platform;
   const relativePaths = agentConfig.paths[platform] || agentConfig.paths.linux || [];
-  return relativePaths.map((p) => import_path9.default.join(home, p));
+  return relativePaths.map((p) => import_path8.default.join(home, p));
 }
 function findAgentConfig(agentConfig) {
   const paths = getAgentConfigPaths(agentConfig);
@@ -22570,15 +22592,15 @@ function getMcpServerSummary() {
 
 // packages/mcp/src/registry.js
 var fs16 = __toESM(require("fs/promises"), 1);
-var path17 = __toESM(require("path"), 1);
-var os5 = __toESM(require("os"), 1);
-var HOME = os5.homedir();
+var path16 = __toESM(require("path"), 1);
+var os4 = __toESM(require("os"), 1);
+var HOME = os4.homedir();
 var AGENT_CONFIGS2 = {
-  claude: path17.join(HOME, ".claude", "settings.json"),
-  codex: path17.join(HOME, ".codex", "config.toml"),
-  gemini: path17.join(HOME, ".gemini", "settings.json")
+  claude: path16.join(HOME, ".claude", "settings.json"),
+  codex: path16.join(HOME, ".codex", "config.toml"),
+  gemini: path16.join(HOME, ".gemini", "settings.json")
 };
-var RUDI_ROUTER_SHIM = path17.join(HOME, ".rudi", "bins", "rudi-router");
+var RUDI_ROUTER_SHIM = path16.join(HOME, ".rudi", "bins", "rudi-router");
 async function readJson(filePath) {
   try {
     const content = await fs16.readFile(filePath, "utf-8");
@@ -22588,7 +22610,7 @@ async function readJson(filePath) {
   }
 }
 async function writeJson(filePath, data) {
-  const dir = path17.dirname(filePath);
+  const dir = path16.dirname(filePath);
   await fs16.mkdir(dir, { recursive: true });
   await fs16.writeFile(filePath, JSON.stringify(data, null, 2), "utf-8");
 }
@@ -22705,7 +22727,7 @@ async function readToml(filePath) {
   }
 }
 async function writeToml(filePath, data) {
-  const dir = path17.dirname(filePath);
+  const dir = path16.dirname(filePath);
   await fs16.mkdir(dir, { recursive: true });
   await fs16.writeFile(filePath, stringifyToml(data), "utf-8");
 }
@@ -22804,7 +22826,7 @@ function runCommandPlan2(plan, options = {}) {
 
 // src/native-skills/lifecycle.js
 var import_node_crypto2 = __toESM(require("node:crypto"), 1);
-init_src5();
+init_src4();
 var fsp = __toESM(require("node:fs/promises"), 1);
 var import_node_os = __toESM(require("node:os"), 1);
 var import_node_path5 = __toESM(require("node:path"), 1);
@@ -22961,10 +22983,12 @@ function getNativeSkillReceiptRoot(options = {}) {
   const rudiHome = import_node_path5.default.resolve(env.RUDI_HOME || import_node_path5.default.join(taskHome(options), ".rudi"));
   return import_node_path5.default.join(rudiHome, "state", "native-skills");
 }
-async function nativeSkillRule(host, skill, options) {
-  assertSupportedHost(host);
-  normalizeNativeSkillName(skill);
-  const policyPath = import_node_path5.default.join(import_node_path5.default.dirname(import_node_path5.default.dirname(getNativeSkillReceiptRoot(options))), "native-skills.json");
+async function readSkillSettings(filename, options = {}) {
+  if (!["native-skills.json", "skill-links.json"].includes(filename)) {
+    throw new Error("Unknown skill settings file");
+  }
+  const home = import_node_path5.default.dirname(import_node_path5.default.dirname(getNativeSkillReceiptRoot(options)));
+  const policyPath = import_node_path5.default.join(home, filename);
   await assertNoSymlinkPathComponents(policyPath, "Native skill policy path", { allowMissingTail: true });
   let content;
   try {
@@ -22973,11 +22997,23 @@ async function nativeSkillRule(host, skill, options) {
     if (stat.size > 1024 * 1024) throw new Error("Native skill policy exceeds 1 MiB");
     content = await fsp.readFile(policyPath, "utf8");
   } catch (error) {
-    if (error.code === "ENOENT") return { name: normalizeNativeSkillName(skill), allowed: true };
+    if (error.code === "ENOENT") return void 0;
     throw error;
   }
-  const policy = validateNativeSkillPolicy(JSON.parse(content));
-  return resolveNativeSkillRule(policy, skill.id, host);
+  try {
+    return JSON.parse(content);
+  } catch {
+    throw new Error(`Invalid JSON in ${filename}`);
+  }
+}
+async function readNativeSkillPolicy(options = {}) {
+  const value = await readSkillSettings("native-skills.json", options);
+  return value === void 0 ? { schemaVersion: 1, skills: {} } : validateNativeSkillPolicy(value);
+}
+async function nativeSkillRule(host, skill, options) {
+  assertSupportedHost(host);
+  normalizeNativeSkillName(skill);
+  return resolveNativeSkillRule(await readNativeSkillPolicy(options), skill.id, host);
 }
 function configuredNativeSkillHosts(installedAgents = []) {
   const ids = new Set((installedAgents || []).map((agent) => agent?.id).filter(Boolean));
@@ -23937,10 +23973,72 @@ async function getManagedNativeSkillHosts(skill, options = {}) {
 }
 
 // src/commands/skills.js
-init_src5();
+init_src4();
+
+// src/native-skills/inventory.js
+init_src4();
+function combineAliases(packages, policy) {
+  const skills = new Map(packages.filter((pkg) => pkg.kind === "skill").map((pkg) => [pkg.id, pkg]));
+  const hidden = /* @__PURE__ */ new Set();
+  for (const [id, rule] of Object.entries(policy.skills)) {
+    if (!rule.name || !resolveNativeSkillRule(policy, id, "claude").allowed) continue;
+    const owner = skills.get(id);
+    const alias = skills.get(`skill:${rule.name}`);
+    if (!owner || owner.source === "claude" || alias?.source !== "claude") continue;
+    if (owner.conflictingPaths || alias.conflictingPaths) continue;
+    owner.nativeAlias = rule.name;
+    hidden.add(alias);
+  }
+  return packages.filter((pkg) => !hidden.has(pkg));
+}
+function validateLinks(value) {
+  if (value?.schemaVersion !== 1 || !value.skills || typeof value.skills !== "object" || Array.isArray(value.skills) || Object.keys(value).length !== 2) {
+    throw new Error("Invalid skill-links.json: expected schemaVersion 1 and skills object");
+  }
+  for (const [id, stacks] of Object.entries(value.skills)) {
+    if (!/^skill:[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id) || !Array.isArray(stacks) || stacks.some((stack) => typeof stack !== "string" || !/^stack:[a-z0-9]+(?:-[a-z0-9]+)*$/.test(stack)) || new Set(stacks).size !== stacks.length) {
+      throw new Error("Invalid skill-links.json: expected skill IDs and unique stack IDs");
+    }
+  }
+  return value.skills;
+}
+function addLocalLinks(packages, links) {
+  const byId = new Map(packages.map((pkg) => [pkg.id, pkg]));
+  for (const [id, stackIds] of Object.entries(links)) {
+    const skill = byId.get(id);
+    if (skill?.kind !== "skill") continue;
+    for (const stackId of stackIds) {
+      const stack = byId.get(stackId);
+      if (stack?.kind !== "stack") continue;
+      skill.related ??= {};
+      skill.related.stacks ??= [];
+      if (!skill.related.stacks.includes(stackId)) skill.related.stacks.push(stackId);
+      stack.related ??= {};
+      stack.related.skills ??= [];
+      if (stack.related.skills.includes(id)) continue;
+      stack.related.skills.push(id);
+      stack.related.localSkills ??= [];
+      stack.related.localSkills.push(id);
+    }
+  }
+}
+async function listInventory(kind) {
+  if (kind && !["skill", "stack"].includes(kind)) return listInstalled(kind);
+  const settings = await readSkillSettings("skill-links.json");
+  const links = settings === void 0 ? null : validateLinks(settings);
+  const packages = await listInstalled(kind);
+  if (!links && kind === "stack") return packages;
+  if (links && kind) {
+    const otherKind = kind === "stack" ? "skill" : "stack";
+    packages.push(...await listInstalled(otherKind));
+  }
+  const rows = combineAliases(packages, await readNativeSkillPolicy());
+  if (links) addLocalLinks(rows, links);
+  return kind ? rows.filter((pkg) => pkg.kind === kind) : rows;
+}
 
 // src/commands/list.js
-init_src5();
+init_src4();
 
 // src/agent-host/task-run.js
 var import_node_fs21 = __toESM(require("node:fs"), 1);
@@ -30911,8 +31009,8 @@ async function getDaemonStatus(options = {}) {
 
 // src/daemon/runtime/launch-agent.js
 var import_fs10 = __toESM(require("fs"), 1);
-var import_os5 = __toESM(require("os"), 1);
-var import_path10 = __toESM(require("path"), 1);
+var import_os4 = __toESM(require("os"), 1);
+var import_path9 = __toESM(require("path"), 1);
 var import_child_process6 = require("child_process");
 init_src();
 var LAUNCH_AGENT_LABEL = "com.learnrudi.daemon";
@@ -30949,16 +31047,16 @@ function isLaunchctlMissingService(errorMessage) {
   return /could not find service/i.test(errorMessage) || /service .*not found/i.test(errorMessage);
 }
 function getLaunchAgentPaths({
-  homeDir = import_os5.default.homedir(),
+  homeDir = import_os4.default.homedir(),
   label = LAUNCH_AGENT_LABEL,
   logsDir = PATHS.logs
 } = {}) {
-  const agentsDir = import_path10.default.join(homeDir, "Library", "LaunchAgents");
+  const agentsDir = import_path9.default.join(homeDir, "Library", "LaunchAgents");
   return {
     agentsDir,
-    plistPath: import_path10.default.join(agentsDir, `${label}.plist`),
-    stderrPath: import_path10.default.join(logsDir, "daemon.err.log"),
-    stdoutPath: import_path10.default.join(logsDir, "daemon.out.log")
+    plistPath: import_path9.default.join(agentsDir, `${label}.plist`),
+    stderrPath: import_path9.default.join(logsDir, "daemon.err.log"),
+    stdoutPath: import_path9.default.join(logsDir, "daemon.out.log")
   };
 }
 function getLaunchAgentDomain({ uid = getUid() } = {}) {
@@ -30974,12 +31072,12 @@ function resolveLaunchAgentProgramArguments({
   serveArgs = ["serve"]
 } = {}) {
   if (rudiBin) {
-    return [import_path10.default.resolve(rudiBin), ...serveArgs];
+    return [import_path9.default.resolve(rudiBin), ...serveArgs];
   }
   if (!entrypoint) {
     throw new Error("Cannot resolve current rudi entrypoint for LaunchAgent install");
   }
-  const resolvedEntrypoint = import_path10.default.isAbsolute(entrypoint) ? entrypoint : import_path10.default.resolve(entrypoint);
+  const resolvedEntrypoint = import_path9.default.isAbsolute(entrypoint) ? entrypoint : import_path9.default.resolve(entrypoint);
   return [nodePath, resolvedEntrypoint, ...serveArgs];
 }
 function buildLaunchAgentConfig(options = {}) {
@@ -31225,7 +31323,7 @@ function installLaunchAgent(options = {}) {
   }
   const legacyLaunchAgents = stopLegacyLaunchAgents(options);
   fsImpl.mkdirSync(paths.agentsDir, { recursive: true });
-  fsImpl.mkdirSync(import_path10.default.dirname(plan.config.stdoutPath), { recursive: true });
+  fsImpl.mkdirSync(import_path9.default.dirname(plan.config.stdoutPath), { recursive: true });
   const bootout = runLaunchctl(plan.commands.bootout, {
     allowFailure: true,
     execFileImpl: options.execFileImpl
@@ -31959,66 +32057,6 @@ async function cmdAgent(args = [], flags = {}, passthrough = [], dependencies = 
   throw new Error(`Unknown rudi agent command: ${subcommand}`);
 }
 
-// src/commands/related-skills.js
-function normalizeSkillId(value) {
-  if (typeof value !== "string") return null;
-  const trimmed = value.trim();
-  if (!trimmed) return null;
-  return trimmed.startsWith("skill:") ? trimmed : trimmed.startsWith("prompt:") ? trimmed.replace(/^prompt:/, "skill:") : trimmed.includes(":") ? null : `skill:${trimmed}`;
-}
-function getOperatorSkillId(pkg) {
-  return normalizeSkillId(pkg?.related?.operatorSkill);
-}
-function formatOperatorSkillLine(pkg, options = {}) {
-  const { label = "Operator skill" } = options;
-  const id = getOperatorSkillId(pkg);
-  if (!id) return null;
-  return `${label}: ${id}`;
-}
-function getRelatedSkillIds(pkg) {
-  const skills = Array.isArray(pkg?.related?.skills) ? pkg.related.skills : [];
-  const ids = [];
-  const seen = /* @__PURE__ */ new Set();
-  for (const value of skills) {
-    const id = normalizeSkillId(value);
-    if (!id || seen.has(id)) continue;
-    seen.add(id);
-    ids.push(id);
-  }
-  return ids;
-}
-function buildRelatedSkillUpdatePlan(resolved, installedPackages = []) {
-  const installedById = new Map(
-    (Array.isArray(installedPackages) ? installedPackages : []).filter((pkg) => typeof pkg?.id === "string" && pkg.kind === "skill" && pkg.source === "rudi").map((pkg) => [pkg.id, pkg])
-  );
-  const relatedSkills = Array.isArray(resolved?.relatedSkills) ? resolved.relatedSkills : [];
-  const selected = [];
-  const notInstalled = [];
-  const seen = /* @__PURE__ */ new Set();
-  for (const relatedSkill of relatedSkills) {
-    const id = normalizeSkillId(relatedSkill?.id);
-    if (!id || seen.has(id)) continue;
-    seen.add(id);
-    const installed = installedById.get(id);
-    if (installed) {
-      selected.push(installed);
-    } else {
-      notInstalled.push(id);
-    }
-  }
-  return {
-    selected,
-    notInstalled
-  };
-}
-function formatRelatedSkillsLine(pkg, options = {}) {
-  const { label = "Related skills" } = options;
-  const operatorSkill = getOperatorSkillId(pkg);
-  const ids = getRelatedSkillIds(pkg).filter((id) => id !== operatorSkill);
-  if (ids.length === 0) return null;
-  return `${label}: ${ids.join(", ")}`;
-}
-
 // src/commands/list.js
 function pluralizeKind2(kind) {
   if (!kind) return "packages";
@@ -32138,7 +32176,7 @@ Total: ${servers.length} MCP server(s) configured`);
     return;
   }
   try {
-    let packages = await listInstalled(kind);
+    let packages = await listInventory(kind);
     const filters = normalizeSkillFilters(flags);
     const categoryFilter = flags.category;
     packages = packages.filter((pkg) => matchesSkillFilters(pkg, filters));
@@ -32509,13 +32547,13 @@ function resolveInstallNativeSkillHosts(flags = {}, installedAgents = []) {
   return configuredNativeSkillHosts(installedAgents);
 }
 function installedSkillDescriptor(resolved, installedPath) {
-  const packagePath = path43.resolve(installedPath);
+  const packagePath = path42.resolve(installedPath);
   const isDirectory = fsSync.existsSync(packagePath) && fsSync.lstatSync(packagePath).isDirectory();
   return {
     ...resolved,
     source: resolved.source?.type ? resolved.source : "rudi",
     path: packagePath,
-    entryPath: isDirectory ? path43.join(packagePath, "SKILL.md") : packagePath
+    entryPath: isDirectory ? path42.join(packagePath, "SKILL.md") : packagePath
   };
 }
 async function reconcileInstalledSkillsAfterInstall(skills, flags = {}, dependencies = {}) {
@@ -32548,7 +32586,7 @@ function reportInstalledSkillProjection(projection) {
   }
 }
 async function loadManifest(installPath) {
-  const manifestPath = path43.join(installPath, "manifest.json");
+  const manifestPath = path42.join(installPath, "manifest.json");
   try {
     const content = await fs40.readFile(manifestPath, "utf-8");
     return JSON.parse(content);
@@ -32558,15 +32596,15 @@ async function loadManifest(installPath) {
 }
 function getBundledBinary(runtime, binary) {
   const platform = process.platform;
-  const rudiHome = process.env.RUDI_HOME || path43.join(process.env.HOME || process.env.USERPROFILE, ".rudi");
+  const rudiHome = process.env.RUDI_HOME || path42.join(process.env.HOME || process.env.USERPROFILE, ".rudi");
   if (runtime === "node") {
-    const npmPath = platform === "win32" ? path43.join(rudiHome, "runtimes", "node", "npm.cmd") : path43.join(rudiHome, "runtimes", "node", "bin", "npm");
+    const npmPath = platform === "win32" ? path42.join(rudiHome, "runtimes", "node", "npm.cmd") : path42.join(rudiHome, "runtimes", "node", "bin", "npm");
     if (fsSync.existsSync(npmPath)) {
       return npmPath;
     }
   }
   if (runtime === "python") {
-    const pipPath = platform === "win32" ? path43.join(rudiHome, "runtimes", "python", "Scripts", "pip.exe") : path43.join(rudiHome, "runtimes", "python", "bin", "pip3");
+    const pipPath = platform === "win32" ? path42.join(rudiHome, "runtimes", "python", "Scripts", "pip.exe") : path42.join(rudiHome, "runtimes", "python", "bin", "pip3");
     if (fsSync.existsSync(pipPath)) {
       return pipPath;
     }
@@ -32588,9 +32626,9 @@ function getStackCommand(manifest) {
   return command;
 }
 function getNodeProjectInfo(stackPath) {
-  const candidates = [stackPath, path43.join(stackPath, "node")];
+  const candidates = [stackPath, path42.join(stackPath, "node")];
   for (const root of candidates) {
-    const packageJsonPath = path43.join(root, "package.json");
+    const packageJsonPath = path42.join(root, "package.json");
     if (!fsSync.existsSync(packageJsonPath)) continue;
     try {
       const content = fsSync.readFileSync(packageJsonPath, "utf-8");
@@ -32617,7 +32655,7 @@ async function installDependencies(stackPath, manifest, options = {}) {
       if (project.error) {
         return { installed: false, error: `Failed to read package.json: ${project.error}` };
       }
-      const nodeModulesPath = path43.join(project.root, "node_modules");
+      const nodeModulesPath = path42.join(project.root, "node_modules");
       try {
         await fs40.access(nodeModulesPath);
         return { installed: false, reason: "Dependencies already installed" };
@@ -32632,12 +32670,12 @@ async function installDependencies(stackPath, manifest, options = {}) {
       });
       return { installed: true };
     } else if (runtime === "python") {
-      let requirementsPath = path43.join(stackPath, "python", "requirements.txt");
-      let reqCwd = path43.join(stackPath, "python");
+      let requirementsPath = path42.join(stackPath, "python", "requirements.txt");
+      let reqCwd = path42.join(stackPath, "python");
       try {
         await fs40.access(requirementsPath);
       } catch {
-        requirementsPath = path43.join(stackPath, "requirements.txt");
+        requirementsPath = path42.join(stackPath, "requirements.txt");
         reqCwd = stackPath;
         try {
           await fs40.access(requirementsPath);
@@ -32774,7 +32812,7 @@ async function syncRelatedSkillWrappers(relatedSkills, installResults, installed
   );
   const skills = (relatedSkills || []).filter((skill) => successful.has(skill.id)).map((skill) => {
     const installed = successful.get(skill.id);
-    const entryPath = fsSync.existsSync(installed.path) && fsSync.statSync(installed.path).isDirectory() ? path43.join(installed.path, "SKILL.md") : installed.path;
+    const entryPath = fsSync.existsSync(installed.path) && fsSync.statSync(installed.path).isDirectory() ? path42.join(installed.path, "SKILL.md") : installed.path;
     return {
       ...skill,
       source: "rudi",
@@ -33010,12 +33048,12 @@ function getStackEntryPoint(stackPath, manifest) {
   return { entryArg: null, entryPath: null };
 }
 function resolveContainedStackPath(stackPath, value) {
-  if (typeof value !== "string" || !value || value.includes("\0") || path43.isAbsolute(value)) {
+  if (typeof value !== "string" || !value || value.includes("\0") || path42.isAbsolute(value)) {
     return { error: `Stack command path must be relative to the installed package: ${value}` };
   }
-  const root = path43.resolve(stackPath);
-  const candidate = path43.resolve(root, value);
-  if (candidate === root || !candidate.startsWith(`${root}${path43.sep}`)) {
+  const root = path42.resolve(stackPath);
+  const candidate = path42.resolve(root, value);
+  if (candidate === root || !candidate.startsWith(`${root}${path42.sep}`)) {
     return { error: `Stack command path escapes the installed package: ${value}` };
   }
   return { path: candidate };
@@ -33029,8 +33067,8 @@ function validateExternalStackCommand(stackPath, manifest) {
       error: "External stack command must reference an entry file inside the pinned package"
     };
   }
-  const relativeEntry = path43.relative(path43.resolve(stackPath), entryPoint.entryPath);
-  const rootSegment = relativeEntry.split(path43.sep)[0];
+  const relativeEntry = path42.relative(path42.resolve(stackPath), entryPoint.entryPath);
+  const rootSegment = relativeEntry.split(path42.sep)[0];
   if (rootSegment === "runs" || rootSegment === "outputs") {
     return {
       valid: false,
@@ -33142,7 +33180,7 @@ async function checkSecrets(manifest) {
   return { found, missing };
 }
 async function parseEnvExample(installPath) {
-  const examplePath = path43.join(installPath, ".env.example");
+  const examplePath = path42.join(installPath, ".env.example");
   try {
     const content = await fs40.readFile(examplePath, "utf-8");
     const keys = [];
@@ -33670,16 +33708,16 @@ Next steps:`);
 }
 
 // src/commands/run.js
-init_src5();
+init_src4();
 
 // packages/runner/src/spawn.js
 var import_child_process7 = require("child_process");
-var import_path11 = __toESM(require("path"), 1);
+var import_path10 = __toESM(require("path"), 1);
 var import_fs11 = __toESM(require("fs"), 1);
 init_src();
 
 // packages/runner/src/secrets.js
-init_src4();
+init_src3();
 function loadSecrets3() {
   return loadSecrets2();
 }
@@ -33735,8 +33773,8 @@ function existingDirectory3(dirPath) {
 function getRudiPathEntries() {
   const entries = [PATHS.bins];
   for (const runtimeBin of [
-    import_path11.default.join(PATHS.runtimes, "node", "bin"),
-    import_path11.default.join(PATHS.runtimes, "python", "bin")
+    import_path10.default.join(PATHS.runtimes, "node", "bin"),
+    import_path10.default.join(PATHS.runtimes, "python", "bin")
   ]) {
     if (existingDirectory3(runtimeBin)) {
       entries.push(runtimeBin);
@@ -33745,7 +33783,7 @@ function getRudiPathEntries() {
   if (existingDirectory3(PATHS.binaries)) {
     for (const entry of import_fs11.default.readdirSync(PATHS.binaries, { withFileTypes: true })) {
       if (entry.isDirectory()) {
-        entries.push(import_path11.default.join(PATHS.binaries, entry.name));
+        entries.push(import_path10.default.join(PATHS.binaries, entry.name));
       }
     }
   }
@@ -33754,12 +33792,12 @@ function getRudiPathEntries() {
 function mergePathEntries(preferredEntries, inheritedPath) {
   const merged = [];
   const seen = /* @__PURE__ */ new Set();
-  for (const entry of [...preferredEntries, ...(inheritedPath || "").split(import_path11.default.delimiter)]) {
+  for (const entry of [...preferredEntries, ...(inheritedPath || "").split(import_path10.default.delimiter)]) {
     if (!entry || seen.has(entry)) continue;
     seen.add(entry);
     merged.push(entry);
   }
-  return merged.join(import_path11.default.delimiter);
+  return merged.join(import_path10.default.delimiter);
 }
 function buildStackRunEnv({
   baseEnv = process.env,
@@ -33784,7 +33822,7 @@ async function runStack(id, options = {}) {
   const { inputs = {}, cwd, env = {}, onStdout, onStderr, onExit, signal } = options;
   const startTime = Date.now();
   const packagePath = getPackagePath(id);
-  const manifestPath = import_path11.default.join(packagePath, "manifest.json");
+  const manifestPath = import_path10.default.join(packagePath, "manifest.json");
   const { default: fs63 } = await import("fs");
   if (!fs63.existsSync(manifestPath)) {
     throw new Error(`Stack manifest not found: ${id}`);
@@ -33844,12 +33882,12 @@ async function runStack(id, options = {}) {
 }
 function getCommand(runtime) {
   const runtimeName2 = runtime.replace("runtime:", "");
-  const runtimePath = import_path11.default.join(PATHS.runtimes, runtimeName2);
+  const runtimePath = import_path10.default.join(PATHS.runtimes, runtimeName2);
   const binaryPaths = [
-    import_path11.default.join(runtimePath, "bin", runtimeName2 === "python" ? "python3" : runtimeName2),
-    import_path11.default.join(runtimePath, "bin", runtimeName2),
-    import_path11.default.join(runtimePath, runtimeName2 === "python" ? "python3" : runtimeName2),
-    import_path11.default.join(runtimePath, runtimeName2)
+    import_path10.default.join(runtimePath, "bin", runtimeName2 === "python" ? "python3" : runtimeName2),
+    import_path10.default.join(runtimePath, "bin", runtimeName2),
+    import_path10.default.join(runtimePath, runtimeName2 === "python" ? "python3" : runtimeName2),
+    import_path10.default.join(runtimePath, runtimeName2)
   ];
   for (const binPath of binaryPaths) {
     if (import_fs11.default.existsSync(binPath)) {
@@ -33876,7 +33914,7 @@ function resolveCommandFromManifest(manifest, packagePath) {
     return { command: command2, args };
   }
   const entry = manifest.entry || "index.js";
-  const entryPath = import_path11.default.join(packagePath, entry);
+  const entryPath = import_path10.default.join(packagePath, entry);
   const runtime = manifest.runtime || "runtime:node";
   const command = getCommand(runtime);
   return { command, args: [entryPath] };
@@ -33885,11 +33923,11 @@ function resolveRelativePath(value, basePath) {
   if (typeof value !== "string" || value.startsWith("-")) {
     return value;
   }
-  if (import_path11.default.isAbsolute(value)) {
+  if (import_path10.default.isAbsolute(value)) {
     return value;
   }
   if (value.includes("/") || value.startsWith(".")) {
-    return import_path11.default.join(basePath, value);
+    return import_path10.default.join(basePath, value);
   }
   return value;
 }
@@ -33897,7 +33935,7 @@ function resolveRelativePath(value, basePath) {
 // packages/manifest/src/stack.js
 var import_yaml4 = __toESM(require_dist(), 1);
 var import_fs12 = __toESM(require("fs"), 1);
-var import_path12 = __toESM(require("path"), 1);
+var import_path11 = __toESM(require("path"), 1);
 function parseStackManifest(filePath) {
   const content = import_fs12.default.readFileSync(filePath, "utf-8");
   return parseStackYaml(content, filePath);
@@ -34017,7 +34055,7 @@ function validateStackManifest(manifest, source) {
 function findStackManifest(dir) {
   const candidates = ["stack.yaml", "stack.yml", "manifest.yaml", "manifest.yml"];
   for (const filename of candidates) {
-    const filePath = import_path12.default.join(dir, filename);
+    const filePath = import_path11.default.join(dir, filename);
     if (import_fs12.default.existsSync(filePath)) {
       return filePath;
     }
@@ -34296,7 +34334,7 @@ var validateRuntimeInternal = ajv.compile(runtimeSchema);
 
 // src/commands/run.js
 var import_fs13 = __toESM(require("fs"), 1);
-var import_path13 = __toESM(require("path"), 1);
+var import_path12 = __toESM(require("path"), 1);
 async function cmdRun(args, flags) {
   const stackId = args[0];
   if (!stackId) {
@@ -34317,7 +34355,7 @@ async function cmdRun(args, flags) {
     if (manifestPath) {
       manifest = parseStackManifest(manifestPath);
     } else {
-      const jsonPath = import_path13.default.join(packagePath, "manifest.json");
+      const jsonPath = import_path12.default.join(packagePath, "manifest.json");
       if (import_fs13.default.existsSync(jsonPath)) {
         manifest = JSON.parse(import_fs13.default.readFileSync(jsonPath, "utf-8"));
       }
@@ -34388,8 +34426,8 @@ function formatDuration(ms) {
 }
 
 // src/commands/remove.js
-init_src5();
 init_src4();
+init_src3();
 var defaultStackCleanupDeps = {
   readRudiConfig,
   removeStack,
@@ -34638,7 +34676,7 @@ Removal complete: ${succeeded} succeeded, ${failed} failed`);
 
 // src/commands/secrets.js
 var import_readline = __toESM(require("readline"), 1);
-init_src4();
+init_src3();
 async function cmdSecrets(args, flags) {
   const subcommand = args[0];
   switch (subcommand) {
@@ -34834,7 +34872,7 @@ function promptSecret(prompt) {
 }
 
 // src/commands/doctor.js
-init_src5();
+init_src4();
 var import_fs14 = __toESM(require("fs"), 1);
 function formatDaemonDoctorState(daemon) {
   if (daemon.ready) return "ready";
@@ -34986,8 +35024,8 @@ async function cmdDoctor(args, flags) {
 
 // src/commands/home.js
 var import_fs15 = __toESM(require("fs"), 1);
-var import_path14 = __toESM(require("path"), 1);
-init_src5();
+var import_path13 = __toESM(require("path"), 1);
+init_src4();
 var HOME_LAYOUT = [
   {
     key: "apps",
@@ -35082,7 +35120,7 @@ var HOME_LAYOUT = [
     name: "shims/",
     type: "directory",
     section: "Entrypoints",
-    path: () => import_path14.default.join(PATHS.home, "shims"),
+    path: () => import_path13.default.join(PATHS.home, "shims"),
     lifecycle: "legacy-shims",
     sensitivity: "normal",
     cleanable: "legacy-compat",
@@ -35093,7 +35131,7 @@ var HOME_LAYOUT = [
     name: "router/",
     type: "directory",
     section: "Entrypoints",
-    path: () => import_path14.default.join(PATHS.home, "router"),
+    path: () => import_path13.default.join(PATHS.home, "router"),
     lifecycle: "router-runtime",
     sensitivity: "normal",
     cleanable: "rudi-shims-rebuild",
@@ -35104,7 +35142,7 @@ var HOME_LAYOUT = [
     name: "state/",
     type: "directory",
     section: "Persistent State And Secrets",
-    path: () => import_path14.default.join(PATHS.home, "state"),
+    path: () => import_path13.default.join(PATHS.home, "state"),
     lifecycle: "persistent-state",
     sensitivity: "sensitive",
     cleanable: "no",
@@ -35115,7 +35153,7 @@ var HOME_LAYOUT = [
     name: "secrets/",
     type: "directory",
     section: "Persistent State And Secrets",
-    path: () => import_path14.default.join(PATHS.home, "secrets"),
+    path: () => import_path13.default.join(PATHS.home, "secrets"),
     lifecycle: "stack-secret-files",
     sensitivity: "secret",
     cleanable: "no",
@@ -35126,7 +35164,7 @@ var HOME_LAYOUT = [
     name: "secrets.json",
     type: "file",
     section: "Persistent State And Secrets",
-    path: () => import_path14.default.join(PATHS.home, "secrets.json"),
+    path: () => import_path13.default.join(PATHS.home, "secrets.json"),
     lifecycle: "secret-store",
     sensitivity: "secret",
     cleanable: "no",
@@ -35137,7 +35175,7 @@ var HOME_LAYOUT = [
     name: "rudi.json",
     type: "file",
     section: "Database And Config",
-    path: () => import_path14.default.join(PATHS.home, "rudi.json"),
+    path: () => import_path13.default.join(PATHS.home, "rudi.json"),
     lifecycle: "package-config",
     sensitivity: "sensitive",
     cleanable: "no",
@@ -35148,7 +35186,7 @@ var HOME_LAYOUT = [
     name: "settings.json",
     type: "file",
     section: "Database And Config",
-    path: () => import_path14.default.join(PATHS.home, "settings.json"),
+    path: () => import_path13.default.join(PATHS.home, "settings.json"),
     lifecycle: "user-settings",
     sensitivity: "normal",
     cleanable: "no",
@@ -35159,7 +35197,7 @@ var HOME_LAYOUT = [
     name: "rudi.db",
     type: "file",
     section: "Retired Data (Preserved)",
-    path: () => import_path14.default.join(PATHS.home, "rudi.db"),
+    path: () => import_path13.default.join(PATHS.home, "rudi.db"),
     lifecycle: "retired-session-data",
     sensitivity: "sensitive",
     cleanable: "manual-archive",
@@ -35170,7 +35208,7 @@ var HOME_LAYOUT = [
     name: "rudi.db-wal",
     type: "file",
     section: "Retired Data (Preserved)",
-    path: () => import_path14.default.join(PATHS.home, "rudi.db-wal"),
+    path: () => import_path13.default.join(PATHS.home, "rudi.db-wal"),
     lifecycle: "retired-session-data-journal",
     sensitivity: "sensitive",
     cleanable: "sqlite-managed",
@@ -35181,7 +35219,7 @@ var HOME_LAYOUT = [
     name: "rudi.db-shm",
     type: "file",
     section: "Retired Data (Preserved)",
-    path: () => import_path14.default.join(PATHS.home, "rudi.db-shm"),
+    path: () => import_path13.default.join(PATHS.home, "rudi.db-shm"),
     lifecycle: "retired-session-data-journal",
     sensitivity: "sensitive",
     cleanable: "sqlite-managed",
@@ -35236,7 +35274,7 @@ var HOME_LAYOUT = [
     name: "notes/",
     type: "directory",
     section: "Generated And Operational",
-    path: () => import_path14.default.join(PATHS.home, "notes"),
+    path: () => import_path13.default.join(PATHS.home, "notes"),
     lifecycle: "user-artifacts",
     sensitivity: "sensitive",
     cleanable: "archive-with-care",
@@ -35247,7 +35285,7 @@ var HOME_LAYOUT = [
     name: "archive/",
     type: "directory",
     section: "Generated And Operational",
-    path: () => import_path14.default.join(PATHS.home, "archive"),
+    path: () => import_path13.default.join(PATHS.home, "archive"),
     lifecycle: "manual-archive",
     sensitivity: "sensitive",
     cleanable: "after-retention",
@@ -35258,7 +35296,7 @@ var HOME_LAYOUT = [
     name: "prompts/",
     type: "directory",
     section: "Legacy Compatibility",
-    path: () => import_path14.default.join(PATHS.home, "prompts"),
+    path: () => import_path13.default.join(PATHS.home, "prompts"),
     lifecycle: "legacy-compat",
     sensitivity: "normal",
     cleanable: "migrate-to-skills",
@@ -35269,7 +35307,7 @@ var HOME_LAYOUT = [
     name: "daemon.port",
     type: "file",
     section: "Daemon Runtime",
-    path: () => import_path14.default.join(PATHS.home, "daemon.port"),
+    path: () => import_path13.default.join(PATHS.home, "daemon.port"),
     lifecycle: "daemon-runtime",
     sensitivity: "sensitive",
     cleanable: "no",
@@ -35280,7 +35318,7 @@ var HOME_LAYOUT = [
     name: "daemon.token",
     type: "file",
     section: "Daemon Runtime",
-    path: () => import_path14.default.join(PATHS.home, "daemon.token"),
+    path: () => import_path13.default.join(PATHS.home, "daemon.token"),
     lifecycle: "daemon-runtime",
     sensitivity: "secret",
     cleanable: "no",
@@ -35300,7 +35338,7 @@ function getDirSize(dir) {
   try {
     const entries = import_fs15.default.readdirSync(dir, { withFileTypes: true });
     for (const entry of entries) {
-      const fullPath = import_path14.default.join(dir, entry.name);
+      const fullPath = import_path13.default.join(dir, entry.name);
       const stats = import_fs15.default.lstatSync(fullPath);
       if (stats.isDirectory()) {
         size += getDirSize(fullPath);
@@ -35368,7 +35406,7 @@ function getHomeEntries() {
   return entries;
 }
 function getRetiredDataInfo() {
-  const dbPath = import_path14.default.join(PATHS.home, "rudi.db");
+  const dbPath = import_path13.default.join(PATHS.home, "rudi.db");
   return {
     path: dbPath,
     exists: import_fs15.default.existsSync(dbPath),
@@ -35455,14 +35493,14 @@ async function cmdHome(args, flags) {
 
 // src/commands/init.js
 var import_fs17 = __toESM(require("fs"), 1);
-var import_path16 = __toESM(require("path"), 1);
+var import_path15 = __toESM(require("path"), 1);
 init_src();
-init_src5();
+init_src4();
 
 // src/commands/instructions.js
 var import_fs16 = __toESM(require("fs"), 1);
-var import_path15 = __toESM(require("path"), 1);
-var import_os6 = __toESM(require("os"), 1);
+var import_path14 = __toESM(require("path"), 1);
+var import_os5 = __toESM(require("os"), 1);
 var RUDI_INSTRUCTIONS_BEGIN = "<!-- RUDI BEGIN -->";
 var RUDI_INSTRUCTIONS_END = "<!-- RUDI END -->";
 var SUPPORTED_AGENTS = /* @__PURE__ */ new Set(["claude", "codex", "gemini", "generic"]);
@@ -35588,17 +35626,17 @@ function removeManagedInstructionBlock(content = "") {
 }
 function resolveInstructionTarget(agent = "generic", flags = {}, env = {}) {
   const normalizedAgent = normalizeInstructionAgent(agent);
-  const home = env.home || import_os6.default.homedir();
+  const home = env.home || import_os5.default.homedir();
   const cwd = env.cwd || process.cwd();
   if (flags.path) {
-    return import_path15.default.resolve(cwd, String(flags.path));
+    return import_path14.default.resolve(cwd, String(flags.path));
   }
   const fileName = instructionFileName(normalizedAgent);
   if (!fileName) return null;
   if (flags.project) {
-    return import_path15.default.join(cwd, fileName);
+    return import_path14.default.join(cwd, fileName);
   }
-  return import_path15.default.join(home, instructionDirName(normalizedAgent), fileName);
+  return import_path14.default.join(home, instructionDirName(normalizedAgent), fileName);
 }
 function backupInstructionFile(targetPath) {
   if (!import_fs16.default.existsSync(targetPath)) return null;
@@ -35669,7 +35707,7 @@ async function cmdInstructions(args, flags) {
   const result = shouldRemove ? removeManagedInstructionBlock(existing) : patchManagedInstructionBlock(existing, block);
   let backupPath = null;
   if (result.changed && !dryRun) {
-    import_fs16.default.mkdirSync(import_path15.default.dirname(targetPath), { recursive: true });
+    import_fs16.default.mkdirSync(import_path14.default.dirname(targetPath), { recursive: true });
     backupPath = backupInstructionFile(targetPath);
     import_fs16.default.writeFileSync(targetPath, result.content);
   }
@@ -35721,7 +35759,7 @@ function installCodexInstructionBlock({ actions = null, quiet = false, env = {} 
         backupPath
       };
     }
-    import_fs17.default.mkdirSync(import_path16.default.dirname(targetPath), { recursive: true });
+    import_fs17.default.mkdirSync(import_path15.default.dirname(targetPath), { recursive: true });
     if (import_fs17.default.existsSync(targetPath)) {
       backupPath = `${targetPath}.backup.${Date.now()}`;
       import_fs17.default.copyFileSync(targetPath, backupPath);
@@ -35774,7 +35812,7 @@ async function cmdInit(args, flags) {
     PATHS.bins
   ];
   for (const dir of dirs) {
-    const dirName = import_path16.default.basename(dir);
+    const dirName = import_path15.default.basename(dir);
     if (!import_fs17.default.existsSync(dir)) {
       import_fs17.default.mkdirSync(dir, { recursive: true });
       actions.created.push(`dir:${dirName}`);
@@ -35802,7 +35840,7 @@ async function cmdInit(args, flags) {
     console.log("   \u26A0 Shims not created (opt-in). Run: rudi shims rebuild");
   }
   if (!quiet) console.log("\n5. Checking settings...");
-  const settingsPath = import_path16.default.join(PATHS.home, "settings.json");
+  const settingsPath = import_path15.default.join(PATHS.home, "settings.json");
   if (!import_fs17.default.existsSync(settingsPath)) {
     const settings = {
       version: "1.0.0",
@@ -35881,16 +35919,16 @@ async function createShims(shimsDir, quiet = false) {
     ripgrep: "binaries/ripgrep/rg"
   };
   for (const [shimName, targetPath] of Object.entries(runtimeShims)) {
-    const fullTarget = import_path16.default.join(PATHS.home, targetPath);
-    const shimPath = import_path16.default.join(shimsDir, shimName);
+    const fullTarget = import_path15.default.join(PATHS.home, targetPath);
+    const shimPath = import_path15.default.join(shimsDir, shimName);
     if (import_fs17.default.existsSync(fullTarget)) {
       createShim(shimPath, fullTarget);
       shims.push(shimName);
     }
   }
   for (const name of ESSENTIAL_BINARIES) {
-    const installDir = import_path16.default.join(PATHS.binaries, name);
-    const manifestPath = import_path16.default.join(installDir, "manifest.json");
+    const installDir = import_path15.default.join(PATHS.binaries, name);
+    const manifestPath = import_path15.default.join(installDir, "manifest.json");
     if (!import_fs17.default.existsSync(manifestPath)) continue;
     const manifest = JSON.parse(import_fs17.default.readFileSync(manifestPath, "utf8"));
     if (!["system", "binary"].includes(manifest.installType)) continue;
@@ -35899,8 +35937,8 @@ async function createShims(shimsDir, quiet = false) {
   }
   for (const [shimName, targetPath] of Object.entries(binaryShims)) {
     if (shims.includes(shimName)) continue;
-    const fullTarget = import_path16.default.join(PATHS.home, targetPath);
-    const shimPath = import_path16.default.join(shimsDir, shimName);
+    const fullTarget = import_path15.default.join(PATHS.home, targetPath);
+    const shimPath = import_path15.default.join(shimsDir, shimName);
     if (import_fs17.default.existsSync(fullTarget)) {
       createShim(shimPath, fullTarget);
       shims.push(shimName);
@@ -35919,17 +35957,17 @@ function createShim(shimPath, targetPath) {
   if (import_fs17.default.existsSync(shimPath)) {
     import_fs17.default.unlinkSync(shimPath);
   }
-  import_fs17.default.symlinkSync(import_path16.default.relative(import_path16.default.dirname(shimPath), targetPath), shimPath);
+  import_fs17.default.symlinkSync(import_path15.default.relative(import_path15.default.dirname(shimPath), targetPath), shimPath);
 }
 
 // src/commands/update.js
 var import_node_crypto9 = require("node:crypto");
 var import_node_fs28 = require("node:fs");
 var fs48 = __toESM(require("node:fs/promises"), 1);
-var path50 = __toESM(require("path"), 1);
-init_src5();
+var path49 = __toESM(require("path"), 1);
+init_src4();
 init_src();
-init_src3();
+init_src2();
 var KNOWN_PACKAGE_KINDS = /* @__PURE__ */ new Set(["stack", "skill", "prompt", "workflow", "runtime", "binary", "agent", "npm"]);
 function rebuildToolIndex(options = {}) {
   return indexAllStacks({
@@ -35943,9 +35981,9 @@ async function resolveManagedPath(candidate, rootInput, options) {
   if (typeof candidate !== "string" || candidate.trim() !== candidate || !candidate) {
     throw new Error(`${candidateLabel} is required for transactional update`);
   }
-  const root = path50.resolve(rootInput);
-  const targetPath = path50.resolve(candidate);
-  if (targetPath === root || !targetPath.startsWith(`${root}${path50.sep}`)) {
+  const root = path49.resolve(rootInput);
+  const targetPath = path49.resolve(candidate);
+  if (targetPath === root || !targetPath.startsWith(`${root}${path49.sep}`)) {
     throw new Error(`Refusing to snapshot ${candidateLabel.toLowerCase()} outside the managed ${rootLabel}: ${candidate}`);
   }
   if (createRoot) {
@@ -35955,10 +35993,10 @@ async function resolveManagedPath(candidate, rootInput, options) {
   if (!rootStat.isDirectory() || rootStat.isSymbolicLink()) {
     throw new Error(`Managed ${rootLabel} must be a real directory: ${root}`);
   }
-  const relative4 = path50.relative(root, targetPath);
+  const relative4 = path49.relative(root, targetPath);
   let current = root;
-  for (const segment of relative4.split(path50.sep)) {
-    current = path50.join(current, segment);
+  for (const segment of relative4.split(path49.sep)) {
+    current = path49.join(current, segment);
     try {
       const stat = await fs48.lstat(current);
       if (stat.isSymbolicLink()) {
@@ -35985,7 +36023,7 @@ function resolveManagedLockfilePath(lockfilePath, locksRoot = PATHS.locks, optio
     ...options
   });
 }
-function resolveManagedStackStatePath(stateRoot, stateStacksRoot = path50.join(PATHS.home, "state", "stacks"), options = {}) {
+function resolveManagedStackStatePath(stateRoot, stateStacksRoot = path49.join(PATHS.home, "state", "stacks"), options = {}) {
   return resolveManagedPath(stateRoot, stateStacksRoot, {
     candidateLabel: "Stack state path",
     rootLabel: "stack state root",
@@ -36012,8 +36050,8 @@ async function buildTreeManifest(rootPath, prefix = "") {
       const names = await fs48.readdir(currentPath);
       names.sort();
       for (const name of names) {
-        const childRelative = relativePath ? path50.join(relativePath, name) : name;
-        await visit(path50.join(currentPath, name), childRelative);
+        const childRelative = relativePath ? path49.join(relativePath, name) : name;
+        await visit(path49.join(currentPath, name), childRelative);
       }
       return;
     }
@@ -36065,7 +36103,7 @@ async function copyPathWithoutOverwrite(sourcePath, destinationPath, label) {
   if (sourceStat.isSymbolicLink()) {
     throw new Error(`Refusing to copy symlinked ${label}: ${sourcePath}`);
   }
-  await fs48.mkdir(path50.dirname(destinationPath), { recursive: true });
+  await fs48.mkdir(path49.dirname(destinationPath), { recursive: true });
   const expectedManifest = await buildTreeManifest(sourcePath);
   if (sourceStat.isFile()) {
     await fs48.copyFile(sourcePath, destinationPath, import_node_fs28.constants.COPYFILE_EXCL);
@@ -36100,14 +36138,14 @@ async function validateStackUpdateSnapshot(snapshot, options = {}) {
   );
   const { targetPath: stateRoot } = await resolveManagedStackStatePath(
     snapshot.stateRoot,
-    options.stateStacksRoot || snapshot.stateStacksRoot || path50.join(PATHS.home, "state", "stacks")
+    options.stateStacksRoot || snapshot.stateStacksRoot || path49.join(PATHS.home, "state", "stacks")
   );
-  const backupRoot = path50.resolve(String(snapshot.backupRoot || ""));
-  const snapshotPath = path50.resolve(String(snapshot.snapshotPath || ""));
-  const lockfileSnapshotPath = path50.resolve(String(snapshot.lockfileSnapshotPath || ""));
-  const stateSnapshotPath = path50.resolve(String(snapshot.stateSnapshotPath || ""));
-  const expectedPrefix = `.${path50.basename(targetPath)}.update-backup-`;
-  if (path50.dirname(backupRoot) !== root || !path50.basename(backupRoot).startsWith(expectedPrefix) || snapshotPath !== path50.join(backupRoot, "snapshot") || lockfileSnapshotPath !== path50.join(backupRoot, "lockfile") || stateSnapshotPath !== path50.join(backupRoot, "state")) {
+  const backupRoot = path49.resolve(String(snapshot.backupRoot || ""));
+  const snapshotPath = path49.resolve(String(snapshot.snapshotPath || ""));
+  const lockfileSnapshotPath = path49.resolve(String(snapshot.lockfileSnapshotPath || ""));
+  const stateSnapshotPath = path49.resolve(String(snapshot.stateSnapshotPath || ""));
+  const expectedPrefix = `.${path49.basename(targetPath)}.update-backup-`;
+  if (path49.dirname(backupRoot) !== root || !path49.basename(backupRoot).startsWith(expectedPrefix) || snapshotPath !== path49.join(backupRoot, "snapshot") || lockfileSnapshotPath !== path49.join(backupRoot, "lockfile") || stateSnapshotPath !== path49.join(backupRoot, "state")) {
     throw new Error("Invalid stack update snapshot paths");
   }
   await assertSnapshotComponent(backupRoot, "directory", "stack update backup root");
@@ -36133,17 +36171,17 @@ async function validateStackUpdateSnapshot(snapshot, options = {}) {
 }
 async function createStackUpdateSnapshot(stackPath, options = {}) {
   const { root, targetPath } = await resolveManagedStackPath(stackPath, options.stacksRoot);
-  const locksRoot = path50.resolve(options.locksRoot || PATHS.locks);
+  const locksRoot = path49.resolve(options.locksRoot || PATHS.locks);
   const { targetPath: lockfilePath } = await resolveManagedLockfilePath(
     options.lockfilePath,
     locksRoot,
     { createRoot: true }
   );
-  const stateStacksRoot = path50.resolve(
-    options.stateStacksRoot || (options.stacksRoot ? path50.join(path50.dirname(root), "state", "stacks") : path50.join(PATHS.home, "state", "stacks"))
+  const stateStacksRoot = path49.resolve(
+    options.stateStacksRoot || (options.stacksRoot ? path49.join(path49.dirname(root), "state", "stacks") : path49.join(PATHS.home, "state", "stacks"))
   );
   const { targetPath: stateRoot } = await resolveManagedStackStatePath(
-    options.stateRoot || path50.join(stateStacksRoot, path50.basename(targetPath)),
+    options.stateRoot || path49.join(stateStacksRoot, path49.basename(targetPath)),
     stateStacksRoot,
     { createRoot: true }
   );
@@ -36152,15 +36190,15 @@ async function createStackUpdateSnapshot(stackPath, options = {}) {
     throw new Error(`Installed stack path must be a real directory: ${stackPath}`);
   }
   const backupRoot = await fs48.mkdtemp(
-    path50.join(root, `.${path50.basename(targetPath)}.update-backup-`)
+    path49.join(root, `.${path49.basename(targetPath)}.update-backup-`)
   );
-  const snapshotPath = path50.join(backupRoot, "snapshot");
-  const lockfileSnapshotPath = path50.join(backupRoot, "lockfile");
-  const stateSnapshotPath = path50.join(backupRoot, "state");
+  const snapshotPath = path49.join(backupRoot, "snapshot");
+  const lockfileSnapshotPath = path49.join(backupRoot, "lockfile");
+  const stateSnapshotPath = path49.join(backupRoot, "state");
   let lockfileExisted = false;
   let stateRootExisted = false;
   const stateInitialManifest = await buildTreeManifest(stateRoot);
-  const migratedRunsManifest = await buildTreeManifest(path50.join(targetPath, "runs"), "runs");
+  const migratedRunsManifest = await buildTreeManifest(path49.join(targetPath, "runs"), "runs");
   const stateExpectedManifest = mergeExpectedStateManifest(
     stateInitialManifest,
     migratedRunsManifest
@@ -36261,7 +36299,7 @@ async function restoreStackUpdateSnapshot(snapshot, options = {}) {
   ];
   const stateComponent = components[0];
   for (const component of components) {
-    component.stagedPath = path50.join(backupRoot, `failed-${component.label}`);
+    component.stagedPath = path49.join(backupRoot, `failed-${component.label}`);
     component.staged = false;
     component.promoted = false;
   }
@@ -36286,7 +36324,7 @@ async function restoreStackUpdateSnapshot(snapshot, options = {}) {
     }
     for (const component of components) {
       if (!component.existedBefore) continue;
-      await fs48.mkdir(path50.dirname(component.currentPath), { recursive: true });
+      await fs48.mkdir(path49.dirname(component.currentPath), { recursive: true });
       await fs48.rename(component.snapshotPath, component.currentPath);
       component.promoted = true;
     }
@@ -36477,7 +36515,7 @@ async function updateOnePackage(pkg, flags, deps) {
     }
     if (result.backupPath) deps.log(`  Previous skill retained at ${result.backupPath}`);
     if (kind === "stack") {
-      if (path50.resolve(result.path) !== path50.resolve(snapshot.targetPath)) {
+      if (path49.resolve(result.path) !== path49.resolve(snapshot.targetPath)) {
         throw new Error(`Updated stack path changed unexpectedly for ${pkg.id}`);
       }
       const manifest = await deps.loadStackManifest(result.path);
@@ -36776,10 +36814,9 @@ async function cmdUpdate(args, flags, dependencies = {}) {
 
 // src/commands/which.js
 var fs49 = __toESM(require("fs/promises"), 1);
-var path51 = __toESM(require("path"), 1);
-init_src5();
+var path50 = __toESM(require("path"), 1);
 init_src();
-init_src4();
+init_src3();
 async function cmdWhich(args, flags) {
   const stackId = args[0];
   if (!stackId) {
@@ -36788,7 +36825,7 @@ async function cmdWhich(args, flags) {
     process.exit(1);
   }
   try {
-    const packages = await listInstalled("stack");
+    const packages = await listInventory("stack");
     const stack = packages.find((p) => {
       const pId = p.id || "";
       const pName = p.name || "";
@@ -36826,6 +36863,8 @@ Installed stacks:`);
     if (relatedSkillsLine) {
       console.log(relatedSkillsLine);
     }
+    const localSkillsLine = formatLocalSkillsLine(stack);
+    if (localSkillsLine) console.log(localSkillsLine);
     console.log("");
     console.log(`Runtime:    ${runtimeInfo.runtime || "unknown"}`);
     console.log(`Path:       ${stackPath}`);
@@ -36858,7 +36897,7 @@ Installed stacks:`);
     if (runtimeInfo.entry) {
       console.log("");
       console.log("Run MCP server directly:");
-      const entryPath = path51.join(stackPath, runtimeInfo.entry);
+      const entryPath = path50.join(stackPath, runtimeInfo.entry);
       if (runtimeInfo.runtime === "node") {
         console.log(`  echo '{"jsonrpc":"2.0","method":"tools/list","id":1}' | node ${entryPath}`);
       } else if (runtimeInfo.runtime === "python") {
@@ -36876,8 +36915,8 @@ Installed stacks:`);
 }
 async function detectRuntime(stackPath) {
   const layouts = [
-    { runtime: "node", runtimePath: path51.join(stackPath, "node"), entryPrefix: "node/", explicit: true },
-    { runtime: "python", runtimePath: path51.join(stackPath, "python"), entryPrefix: "python/", explicit: true },
+    { runtime: "node", runtimePath: path50.join(stackPath, "node"), entryPrefix: "node/", explicit: true },
+    { runtime: "python", runtimePath: path50.join(stackPath, "python"), entryPrefix: "python/", explicit: true },
     { runtime: "node", runtimePath: stackPath, entryPrefix: "", explicit: false },
     { runtime: "python", runtimePath: stackPath, entryPrefix: "", explicit: false }
   ];
@@ -36885,8 +36924,8 @@ async function detectRuntime(stackPath) {
     try {
       await fs49.access(runtimePath);
       if (runtime === "node") {
-        const distEntry = path51.join(runtimePath, "dist", "index.js");
-        const srcEntry = path51.join(runtimePath, "src", "index.ts");
+        const distEntry = path50.join(runtimePath, "dist", "index.js");
+        const srcEntry = path50.join(runtimePath, "src", "index.ts");
         try {
           await fs49.access(distEntry);
           return { runtime: "node", entry: `${entryPrefix}dist/index.js` };
@@ -36899,7 +36938,7 @@ async function detectRuntime(stackPath) {
           }
         }
       } else if (runtime === "python") {
-        const entry = path51.join(runtimePath, "src", "index.py");
+        const entry = path50.join(runtimePath, "src", "index.py");
         try {
           await fs49.access(entry);
           return { runtime: "python", entry: `${entryPrefix}src/index.py` };
@@ -36921,16 +36960,16 @@ async function checkAuth(stackPath, runtime, options = {}) {
     if (!rootPath || checkedRoots.has(rootPath)) return;
     checkedRoots.add(rootPath);
     try {
-      await fs49.access(path51.join(rootPath, "token.json"));
+      await fs49.access(path50.join(rootPath, "token.json"));
       authFiles.push(labelPrefix ? `${labelPrefix}/token.json` : "token.json");
       configured = true;
     } catch {
-      const accountsPath = path51.join(rootPath, "accounts");
+      const accountsPath = path50.join(rootPath, "accounts");
       try {
         const accounts = await fs49.readdir(accountsPath);
         for (const account of accounts) {
           if (account.startsWith(".")) continue;
-          const accountTokenPath = path51.join(accountsPath, account, "token.json");
+          const accountTokenPath = path50.join(accountsPath, account, "token.json");
           try {
             await fs49.access(accountTokenPath);
             const label = labelPrefix ? `${labelPrefix}/accounts/${account}/token.json` : `accounts/${account}/token.json`;
@@ -36944,17 +36983,17 @@ async function checkAuth(stackPath, runtime, options = {}) {
     }
   }
   if (runtime === "node" || runtime === "python") {
-    await scanAuthRoot(path51.join(stackPath, runtime), runtime);
+    await scanAuthRoot(path50.join(stackPath, runtime), runtime);
     await scanAuthRoot(stackPath, "");
   }
-  const stackName = options.stackName || path51.basename(stackPath);
+  const stackName = options.stackName || path50.basename(stackPath);
   const rudiHome = options.rudiHome || PATHS.home;
   await scanAuthRoot(
-    path51.join(rudiHome, "state", "stacks", stackName),
+    path50.join(rudiHome, "state", "stacks", stackName),
     `state/stacks/${stackName}`
   );
   const envCredentialNames = /* @__PURE__ */ new Set();
-  const envPath = path51.join(stackPath, ".env");
+  const envPath = path50.join(stackPath, ".env");
   try {
     const envContent = await fs49.readFile(envPath, "utf-8");
     for (const line of envContent.split("\n")) {
@@ -37050,10 +37089,10 @@ function checkIfRunning(stackName, options = {}) {
 
 // src/commands/auth.js
 var fs50 = __toESM(require("fs/promises"), 1);
-var path52 = __toESM(require("path"), 1);
+var path51 = __toESM(require("path"), 1);
 var import_child_process8 = require("child_process");
-init_src5();
 init_src4();
+init_src3();
 var net = __toESM(require("net"), 1);
 async function findAvailablePort(basePort = 3456) {
   for (let port = basePort; port < basePort + 10; port++) {
@@ -37082,17 +37121,17 @@ function isPortAvailable(port) {
 }
 async function detectRuntime2(stackPath) {
   const layouts = [
-    { runtime: "node", runtimePath: path52.join(stackPath, "node") },
+    { runtime: "node", runtimePath: path51.join(stackPath, "node") },
     { runtime: "node", runtimePath: stackPath },
-    { runtime: "python", runtimePath: path52.join(stackPath, "python") },
+    { runtime: "python", runtimePath: path51.join(stackPath, "python") },
     { runtime: "python", runtimePath: stackPath }
   ];
   for (const { runtime, runtimePath } of layouts) {
     try {
       await fs50.access(runtimePath);
       if (runtime === "node") {
-        const authTs = path52.join(runtimePath, "src", "auth.ts");
-        const authJs = path52.join(runtimePath, "dist", "auth.js");
+        const authTs = path51.join(runtimePath, "src", "auth.ts");
+        const authJs = path51.join(runtimePath, "dist", "auth.js");
         try {
           await fs50.access(authTs);
           return { runtime: "node", authScript: authTs, useTsx: true };
@@ -37104,7 +37143,7 @@ async function detectRuntime2(stackPath) {
           }
         }
       } else if (runtime === "python") {
-        const authPy = path52.join(runtimePath, "src", "auth.py");
+        const authPy = path51.join(runtimePath, "src", "auth.py");
         try {
           await fs50.access(authPy);
           return { runtime: "python", authScript: authPy, useTsx: false };
@@ -37221,7 +37260,7 @@ function runAuthSubprocess(plan, options = {}) {
 function getTempAuthScriptPath(authScript, useTsx) {
   const safeAuthScript = requireSubprocessArg(authScript, "auth script path");
   const tempExt = useTsx ? ".ts" : ".mjs";
-  return path52.join(path52.dirname(safeAuthScript), `auth-temp${tempExt}`);
+  return path51.join(path51.dirname(safeAuthScript), `auth-temp${tempExt}`);
 }
 async function cmdAuth(args, flags) {
   const stackId = args[0];
@@ -37246,7 +37285,7 @@ Installed stacks:`);
       process.exit(1);
     }
     const stackPath = stack.path;
-    if (stack.id !== "stack:" + path52.basename(stackPath)) {
+    if (stack.id !== "stack:" + path51.basename(stackPath)) {
       throw new Error("Stack ID does not match its installation directory");
     }
     const authInfo = await detectRuntime2(stackPath);
@@ -37265,9 +37304,9 @@ Installed stacks:`);
     const port = await findAvailablePort(3456);
     console.log(`Using port: ${port}`);
     console.log("");
-    const cwd = path52.dirname(authInfo.authScript);
+    const cwd = path51.dirname(authInfo.authScript);
     if (authInfo.runtime === "node") {
-      const distAuth = path52.join(cwd, "..", "dist", "auth.js");
+      const distAuth = path51.join(cwd, "..", "dist", "auth.js");
       let useBuiltInPort = false;
       let tempAuthScript = null;
       try {
@@ -37342,20 +37381,20 @@ Installed stacks:`);
 
 // src/commands/mcp.js
 var fs51 = __toESM(require("fs"), 1);
-var path53 = __toESM(require("path"), 1);
+var path52 = __toESM(require("path"), 1);
 var import_child_process9 = require("child_process");
 init_src();
-init_src4();
+init_src3();
 function getBundledRuntime(runtime) {
   const platform = process.platform;
   if (runtime === "node") {
-    const nodePath = platform === "win32" ? path53.join(PATHS.runtimes, "node", "node.exe") : path53.join(PATHS.runtimes, "node", "bin", "node");
+    const nodePath = platform === "win32" ? path52.join(PATHS.runtimes, "node", "node.exe") : path52.join(PATHS.runtimes, "node", "bin", "node");
     if (fs51.existsSync(nodePath)) {
       return nodePath;
     }
   }
   if (runtime === "python") {
-    const pythonPath = platform === "win32" ? path53.join(PATHS.runtimes, "python", "python.exe") : path53.join(PATHS.runtimes, "python", "bin", "python3");
+    const pythonPath = platform === "win32" ? path52.join(PATHS.runtimes, "python", "python.exe") : path52.join(PATHS.runtimes, "python", "bin", "python3");
     if (fs51.existsSync(pythonPath)) {
       return pythonPath;
     }
@@ -37364,14 +37403,14 @@ function getBundledRuntime(runtime) {
 }
 function getBundledNpx() {
   const platform = process.platform;
-  const npxPath = platform === "win32" ? path53.join(PATHS.runtimes, "node", "npx.cmd") : path53.join(PATHS.runtimes, "node", "bin", "npx");
+  const npxPath = platform === "win32" ? path52.join(PATHS.runtimes, "node", "npx.cmd") : path52.join(PATHS.runtimes, "node", "bin", "npx");
   if (fs51.existsSync(npxPath)) {
     return npxPath;
   }
   return null;
 }
 function loadManifest2(stackPath) {
-  const manifestPath = path53.join(stackPath, "manifest.json");
+  const manifestPath = path52.join(stackPath, "manifest.json");
   if (!fs51.existsSync(manifestPath)) {
     return null;
   }
@@ -37408,7 +37447,7 @@ async function cmdMcp(args, flags) {
     console.error("Example: rudi mcp slack");
     process.exit(1);
   }
-  const stackPath = path53.join(PATHS.stacks, stackName);
+  const stackPath = path52.join(PATHS.stacks, stackName);
   if (!fs51.existsSync(stackPath)) {
     console.error(`Stack not found: ${stackName}`);
     console.error(`Expected at: ${stackPath}`);
@@ -37458,8 +37497,8 @@ async function cmdMcp(args, flags) {
       }
       return part;
     }
-    if (part.startsWith("./") || part.startsWith("../") || !path53.isAbsolute(part)) {
-      const resolved = path53.join(stackPath, part);
+    if (part.startsWith("./") || part.startsWith("../") || !path52.isAbsolute(part)) {
+      const resolved = path52.join(stackPath, part);
       if (fs51.existsSync(resolved)) {
         return resolved;
       }
@@ -37467,13 +37506,13 @@ async function cmdMcp(args, flags) {
     return part;
   });
   const [cmd, ...cmdArgs] = resolvedCommand;
-  const bundledNodeBin = path53.join(PATHS.runtimes, "node", "bin");
-  const bundledPythonBin = path53.join(PATHS.runtimes, "python", "bin");
+  const bundledNodeBin = path52.join(PATHS.runtimes, "node", "bin");
+  const bundledPythonBin = path52.join(PATHS.runtimes, "python", "bin");
   if (fs51.existsSync(bundledNodeBin) || fs51.existsSync(bundledPythonBin)) {
     const runtimePaths = [];
     if (fs51.existsSync(bundledNodeBin)) runtimePaths.push(bundledNodeBin);
     if (fs51.existsSync(bundledPythonBin)) runtimePaths.push(bundledPythonBin);
-    env.PATH = runtimePaths.join(path53.delimiter) + path53.delimiter + (env.PATH || "");
+    env.PATH = runtimePaths.join(path52.delimiter) + path52.delimiter + (env.PATH || "");
   }
   if (flags.debug) {
     console.error(`[rudi mcp] Stack: ${stackName}`);
@@ -37504,12 +37543,12 @@ async function cmdMcp(args, flags) {
 
 // src/commands/integrate.js
 var fs52 = __toESM(require("fs"), 1);
-var path54 = __toESM(require("path"), 1);
-var import_os7 = __toESM(require("os"), 1);
+var path53 = __toESM(require("path"), 1);
+var import_os6 = __toESM(require("os"), 1);
 init_src();
-var HOME2 = import_os7.default.homedir();
-var ROUTER_SHIM_PATH = path54.join(PATHS.bins, "rudi-router");
-var LEGACY_ROUTER_SHIM_PATH = path54.join(PATHS.home, "shims", "rudi-router");
+var HOME2 = import_os6.default.homedir();
+var ROUTER_SHIM_PATH = path53.join(PATHS.bins, "rudi-router");
+var LEGACY_ROUTER_SHIM_PATH = path53.join(PATHS.home, "shims", "rudi-router");
 function checkRouterShim() {
   if (fs52.existsSync(ROUTER_SHIM_PATH)) return ROUTER_SHIM_PATH;
   if (fs52.existsSync(LEGACY_ROUTER_SHIM_PATH)) return LEGACY_ROUTER_SHIM_PATH;
@@ -37535,7 +37574,7 @@ function readJsonConfig(configPath) {
   }
 }
 function writeJsonConfig(configPath, config) {
-  const dir = path54.dirname(configPath);
+  const dir = path53.dirname(configPath);
   if (!fs52.existsSync(dir)) {
     fs52.mkdirSync(dir, { recursive: true });
   }
@@ -37543,7 +37582,7 @@ function writeJsonConfig(configPath, config) {
 }
 function getAgentTargetPath(agentConfig) {
   const configPath = findAgentConfig(agentConfig);
-  return configPath || path54.join(HOME2, agentConfig.paths[process.platform]?.[0] || agentConfig.paths.darwin[0]);
+  return configPath || path53.join(HOME2, agentConfig.paths[process.platform]?.[0] || agentConfig.paths.darwin[0]);
 }
 function tomlString(value) {
   return `"${String(value).replaceAll("\\", "\\\\").replaceAll('"', '\\"')}"`;
@@ -37582,9 +37621,9 @@ function buildCodexRouterTomlBlock(routerPath) {
   ].join("\n");
 }
 function patchCodexTomlRouter(content, routerPath, options = {}) {
-  const rudiMcpShimPath = options.rudiMcpShimPath || path54.join(PATHS.bins, "rudi-mcp");
-  const legacyMcpShimPath = options.legacyMcpShimPath || path54.join(PATHS.home, "shims", "rudi-mcp");
-  const rudiStacksPath = options.rudiStacksPath || path54.join(PATHS.home, "stacks");
+  const rudiMcpShimPath = options.rudiMcpShimPath || path53.join(PATHS.bins, "rudi-mcp");
+  const legacyMcpShimPath = options.legacyMcpShimPath || path53.join(PATHS.home, "shims", "rudi-mcp");
+  const rudiStacksPath = options.rudiStacksPath || path53.join(PATHS.home, "stacks");
   const blocks = splitTomlBlocks(content || "");
   const removedEntries = [];
   const removedServers = /* @__PURE__ */ new Set();
@@ -37651,7 +37690,7 @@ ${agentConfig.name}:`);
     console.log(`  Removed old entries: ${result.removed.join(", ")}`);
   }
   if (result.action !== "none" || result.removed.length > 0) {
-    const dir = path54.dirname(targetPath);
+    const dir = path53.dirname(targetPath);
     if (!fs52.existsSync(dir)) {
       fs52.mkdirSync(dir, { recursive: true });
     }
@@ -37719,9 +37758,9 @@ ${agentConfig.name}:`);
   if (!config[key]) {
     config[key] = {};
   }
-  const rudiMcpShimPath = path54.join(PATHS.bins, "rudi-mcp");
-  const legacyMcpShimPath = path54.join(PATHS.home, "shims", "rudi-mcp");
-  const rudiStacksPath = path54.join(PATHS.home, "stacks");
+  const rudiMcpShimPath = path53.join(PATHS.bins, "rudi-mcp");
+  const legacyMcpShimPath = path53.join(PATHS.home, "shims", "rudi-mcp");
+  const rudiStacksPath = path53.join(PATHS.home, "stacks");
   const removedEntries = [];
   for (const [serverName, serverConfig] of Object.entries(config[key])) {
     if (serverName === "rudi") continue;
@@ -37878,12 +37917,12 @@ Wiring up RUDI router...`);
 
 // src/commands/index-tools.js
 var import_fs18 = __toESM(require("fs"), 1);
-var import_path17 = __toESM(require("path"), 1);
-init_src5();
-init_src5();
+var import_path16 = __toESM(require("path"), 1);
+init_src4();
+init_src4();
 
 // src/daemon/operations/tool-index.js
-init_src5();
+init_src4();
 
 // src/daemon/schemas/common.js
 var HTTP_METHODS = Object.freeze([
@@ -38673,7 +38712,7 @@ async function cmdIndex(args, flags) {
     (name) => !registeredNames.has(name)
   );
   const missingStacks = installedStacks.filter((id) => {
-    const expectedPath = config.stacks[id]?.path || import_path17.default.join(stackRoot, id.replace(/^stack:/, ""));
+    const expectedPath = config.stacks[id]?.path || import_path16.default.join(stackRoot, id.replace(/^stack:/, ""));
     return !import_fs18.default.existsSync(expectedPath);
   });
   if (!jsonOutput) {
@@ -38681,7 +38720,7 @@ async function cmdIndex(args, flags) {
       console.log(`\u26A0 Found unregistered stack(s) on disk:`);
       for (const name of orphanedStacks) {
         console.log(`  - ${name}`);
-        console.log(`    Path: ${import_path17.default.join(stackRoot, name)}`);
+        console.log(`    Path: ${import_path16.default.join(stackRoot, name)}`);
       }
       console.log(`
   Register with: rudi install stack:<name> --force`);
@@ -38690,7 +38729,7 @@ async function cmdIndex(args, flags) {
     if (missingStacks.length > 0) {
       console.log(`\u26A0 Found registered stack(s) missing on disk:`);
       for (const id of missingStacks) {
-        const expectedPath = config.stacks[id]?.path || import_path17.default.join(stackRoot, id.replace(/^stack:/, ""));
+        const expectedPath = config.stacks[id]?.path || import_path16.default.join(stackRoot, id.replace(/^stack:/, ""));
         console.log(`  - ${id}`);
         console.log(`    Expected: ${expectedPath}`);
       }
@@ -38837,9 +38876,9 @@ After configuring secrets, run: rudi index`);
 }
 
 // src/commands/status.js
-init_src5();
+init_src4();
 var import_fs19 = __toESM(require("fs"), 1);
-var import_path18 = __toESM(require("path"), 1);
+var import_path17 = __toESM(require("path"), 1);
 var AGENTS = [
   { id: "claude", name: "Claude Code" },
   { id: "codex", name: "OpenAI Codex" },
@@ -38890,10 +38929,10 @@ function findGlobalBinary(command, options = {}) {
 }
 function findBinary(command) {
   const rudiPaths = [
-    import_path18.default.join(PATHS.runtimes, command, "bin", command),
+    import_path17.default.join(PATHS.runtimes, command, "bin", command),
     resolveNodeRuntimeBin(command),
-    import_path18.default.join(PATHS.binaries, command, command),
-    import_path18.default.join(PATHS.binaries, command)
+    import_path17.default.join(PATHS.binaries, command, command),
+    import_path17.default.join(PATHS.binaries, command)
   ];
   for (const p of rudiPaths) {
     if (import_fs19.default.existsSync(p)) {
@@ -39134,9 +39173,9 @@ async function cmdStatus(args, flags) {
 }
 
 // src/commands/check.js
-init_src5();
+init_src4();
 var import_fs20 = __toESM(require("fs"), 1);
-var import_path19 = __toESM(require("path"), 1);
+var import_path18 = __toESM(require("path"), 1);
 
 // src/runtime-inspection.js
 var import_node_fs29 = __toESM(require("node:fs"), 1);
@@ -39261,12 +39300,12 @@ function findGlobalBinary2(name) {
 }
 function detectKindFromFilesystem(name) {
   if (KNOWN_AGENT_HOSTS.has(name)) return "agent";
-  const runtimePath = import_path19.default.join(PATHS.runtimes, name, "bin", name);
+  const runtimePath = import_path18.default.join(PATHS.runtimes, name, "bin", name);
   if (import_fs20.default.existsSync(runtimePath)) return "runtime";
-  const binaryPath = import_path19.default.join(PATHS.binaries, name, name);
-  const binaryPath2 = import_path19.default.join(PATHS.binaries, name);
+  const binaryPath = import_path18.default.join(PATHS.binaries, name, name);
+  const binaryPath2 = import_path18.default.join(PATHS.binaries, name);
   if (import_fs20.default.existsSync(binaryPath) || import_fs20.default.existsSync(binaryPath2)) return "binary";
-  const stackPath = import_path19.default.join(PATHS.stacks, name);
+  const stackPath = import_path18.default.join(PATHS.stacks, name);
   if (import_fs20.default.existsSync(stackPath)) return "stack";
   const globalPath = findGlobalBinary2(name);
   if (globalPath) {
@@ -39371,7 +39410,7 @@ async function cmdCheck(args, flags) {
         result.path = inspected.primaryBinary.path;
         result.version = getVersion3(inspected.primaryBinary.path);
       } else {
-        const legacyRudiPath = import_path19.default.join(PATHS.runtimes, name, "bin", name);
+        const legacyRudiPath = import_path18.default.join(PATHS.runtimes, name, "bin", name);
         if (!inspected.manifestPresent && import_fs20.default.existsSync(legacyRudiPath)) {
           result.installed = true;
           result.source = "rudi";
@@ -39393,7 +39432,7 @@ async function cmdCheck(args, flags) {
       break;
     }
     case "binary": {
-      const rudiPath = import_path19.default.join(PATHS.binaries, name, name);
+      const rudiPath = import_path18.default.join(PATHS.binaries, name, name);
       if (import_fs20.default.existsSync(rudiPath)) {
         result.installed = true;
         result.path = rudiPath;
@@ -39492,9 +39531,9 @@ Fix: ${result.lifecycle.fixCommand}`);
 }
 
 // src/commands/shims.js
-init_src5();
+init_src4();
 var import_fs21 = __toESM(require("fs"), 1);
-var import_path20 = __toESM(require("path"), 1);
+var import_path19 = __toESM(require("path"), 1);
 var LEGACY_AGENT_SHIM_IDS = /* @__PURE__ */ new Map([
   ["agy", "antigravity"],
   ["antigravity", "antigravity"],
@@ -39512,7 +39551,7 @@ function listShims2() {
   }
   const entries = import_fs21.default.readdirSync(binsDir);
   return entries.filter((entry) => {
-    const fullPath = import_path20.default.join(binsDir, entry);
+    const fullPath = import_path19.default.join(binsDir, entry);
     const stat = import_fs21.default.lstatSync(fullPath);
     return stat.isFile() || stat.isSymbolicLink();
   });
@@ -39554,16 +39593,16 @@ function createShimLink(shimPath, targetPath) {
   if (import_fs21.default.existsSync(shimPath)) {
     import_fs21.default.unlinkSync(shimPath);
   }
-  import_fs21.default.symlinkSync(import_path20.default.relative(import_path20.default.dirname(shimPath), targetPath), shimPath);
+  import_fs21.default.symlinkSync(import_path19.default.relative(import_path19.default.dirname(shimPath), targetPath), shimPath);
 }
 function writeShimScript(name, script) {
-  const shimPath = import_path20.default.join(PATHS.bins, name);
+  const shimPath = import_path19.default.join(PATHS.bins, name);
   import_fs21.default.writeFileSync(shimPath, script, { encoding: "utf8", mode: 493 });
 }
 function getCliEntryPath() {
   const candidates = [
-    import_path20.default.join(import_path20.default.dirname(process.argv[1]), "..", "dist", "index.cjs"),
-    import_path20.default.join(import_path20.default.dirname(process.argv[1]), "..", "src", "index.js")
+    import_path19.default.join(import_path19.default.dirname(process.argv[1]), "..", "dist", "index.cjs"),
+    import_path19.default.join(import_path19.default.dirname(process.argv[1]), "..", "src", "index.js")
   ];
   for (const candidate of candidates) {
     if (import_fs21.default.existsSync(candidate)) {
@@ -39573,10 +39612,10 @@ function getCliEntryPath() {
   return null;
 }
 function copyRouterMcp(routerDir) {
-  const destPath = import_path20.default.join(routerDir, "router-mcp.js");
+  const destPath = import_path19.default.join(routerDir, "router-mcp.js");
   const possibleSources = [
-    import_path20.default.join(import_path20.default.dirname(process.argv[1]), "..", "dist", "router-mcp.js"),
-    import_path20.default.join(import_path20.default.dirname(process.argv[1]), "..", "src", "router-mcp.js")
+    import_path19.default.join(import_path19.default.dirname(process.argv[1]), "..", "dist", "router-mcp.js"),
+    import_path19.default.join(import_path19.default.dirname(process.argv[1]), "..", "src", "router-mcp.js")
   ];
   for (const source of possibleSources) {
     if (import_fs21.default.existsSync(source)) {
@@ -39587,16 +39626,16 @@ function copyRouterMcp(routerDir) {
   return false;
 }
 function getRuntimeShimDefs() {
-  const pythonBin = import_path20.default.join(PATHS.runtimes, "python", "bin");
-  const nodeBin = getNodeRuntimeBinDir() || import_path20.default.join(PATHS.runtimes, "node", "bin");
+  const pythonBin = import_path19.default.join(PATHS.runtimes, "python", "bin");
+  const nodeBin = getNodeRuntimeBinDir() || import_path19.default.join(PATHS.runtimes, "node", "bin");
   return {
-    node: import_path20.default.join(nodeBin, "node"),
-    npm: import_path20.default.join(nodeBin, "npm"),
-    npx: import_path20.default.join(nodeBin, "npx"),
-    python: import_path20.default.join(pythonBin, "python3"),
-    python3: import_path20.default.join(pythonBin, "python3"),
-    pip: import_path20.default.join(pythonBin, "pip3"),
-    pip3: import_path20.default.join(pythonBin, "pip3")
+    node: import_path19.default.join(nodeBin, "node"),
+    npm: import_path19.default.join(nodeBin, "npm"),
+    npx: import_path19.default.join(nodeBin, "npx"),
+    python: import_path19.default.join(pythonBin, "python3"),
+    python3: import_path19.default.join(pythonBin, "python3"),
+    pip: import_path19.default.join(pythonBin, "pip3"),
+    pip3: import_path19.default.join(pythonBin, "pip3")
   };
 }
 function collectManifests(dir, kind) {
@@ -39605,10 +39644,10 @@ function collectManifests(dir, kind) {
   const manifests = [];
   for (const entry of entries) {
     if (entry.startsWith(".")) continue;
-    const entryPath = import_path20.default.join(dir, entry);
+    const entryPath = import_path19.default.join(dir, entry);
     const stat = import_fs21.default.statSync(entryPath);
     if (!stat.isDirectory()) continue;
-    const manifestPath = import_path20.default.join(entryPath, "manifest.json");
+    const manifestPath = import_path19.default.join(entryPath, "manifest.json");
     if (!import_fs21.default.existsSync(manifestPath)) continue;
     try {
       const manifest = JSON.parse(import_fs21.default.readFileSync(manifestPath, "utf8"));
@@ -39637,9 +39676,9 @@ function getPackageFromShim(shimName, target) {
   if (legacyAgentId) {
     const legacyPackageId = `agent:${legacyAgentId}`;
     const recordedOwner = getShimOwner(shimName);
-    const targetIsLegacyRudiPayload = typeof target === "string" && import_path20.default.isAbsolute(target) && import_path20.default.basename(target) === shimName && [PATHS.agents, getNodeRuntimeRoot()].some((root) => {
-      const relativeTarget = import_path20.default.relative(root, target);
-      return relativeTarget === "" || relativeTarget !== ".." && !relativeTarget.startsWith(`..${import_path20.default.sep}`) && !import_path20.default.isAbsolute(relativeTarget);
+    const targetIsLegacyRudiPayload = typeof target === "string" && import_path19.default.isAbsolute(target) && import_path19.default.basename(target) === shimName && [PATHS.agents, getNodeRuntimeRoot()].some((root) => {
+      const relativeTarget = import_path19.default.relative(root, target);
+      return relativeTarget === "" || relativeTarget !== ".." && !relativeTarget.startsWith(`..${import_path19.default.sep}`) && !import_path19.default.isAbsolute(relativeTarget);
     });
     if (recordedOwner?.owner === legacyPackageId || targetIsLegacyRudiPayload) {
       return legacyPackageId;
@@ -39647,14 +39686,14 @@ function getPackageFromShim(shimName, target) {
   }
   if (!target) return null;
   const manifestDirs = [
-    import_path20.default.join(PATHS.binaries),
-    import_path20.default.join(PATHS.runtimes)
+    import_path19.default.join(PATHS.binaries),
+    import_path19.default.join(PATHS.runtimes)
   ];
   for (const dir of manifestDirs) {
     if (!import_fs21.default.existsSync(dir)) continue;
     const packages = import_fs21.default.readdirSync(dir);
     for (const pkg of packages) {
-      const manifestPath = import_path20.default.join(dir, pkg, "manifest.json");
+      const manifestPath = import_path19.default.join(dir, pkg, "manifest.json");
       if (import_fs21.default.existsSync(manifestPath)) {
         try {
           const manifest = JSON.parse(import_fs21.default.readFileSync(manifestPath, "utf8"));
@@ -39707,7 +39746,7 @@ function removeBrokenLegacyAgentShims(pkg, shims, dependencies = {}) {
   for (const shim of shims) {
     if (shim.valid || shim.package !== pkg) continue;
     try {
-      unlinkSyncImpl(import_path20.default.join(binsPath, shim.name));
+      unlinkSyncImpl(import_path19.default.join(binsPath, shim.name));
       result.removed.push(shim.name);
     } catch (error) {
       result.failed.push({ error: error.message, name: shim.name });
@@ -39758,7 +39797,7 @@ async function cmdShims(args, flags) {
         missing++;
         continue;
       }
-      const shimPath = import_path20.default.join(PATHS.bins, name);
+      const shimPath = import_path19.default.join(PATHS.bins, name);
       createShimLink(shimPath, targetPath);
       created++;
     }
@@ -39787,7 +39826,7 @@ async function cmdShims(args, flags) {
     const cliEntryPath = getCliEntryPath();
     if (cliEntryPath) {
       const nodeBinDir = getNodeRuntimeBinDir();
-      const nodeBin = import_path20.default.join(nodeBinDir, process.platform === "win32" ? "node.exe" : "node");
+      const nodeBin = import_path19.default.join(nodeBinDir, process.platform === "win32" ? "node.exe" : "node");
       writeShimScript("rudi", `#!/bin/sh
 CLI_ENTRY="${cliEntryPath.replace(/"/g, '\\"')}"
 NODE_BIN="${nodeBin.replace(/"/g, '\\"')}"
@@ -39807,15 +39846,15 @@ exit 127
 exec rudi mcp "$@"
 `);
     created++;
-    const routerDir = import_path20.default.join(PATHS.home, "router");
+    const routerDir = import_path19.default.join(PATHS.home, "router");
     import_fs21.default.mkdirSync(routerDir, { recursive: true });
-    import_fs21.default.writeFileSync(import_path20.default.join(routerDir, "package.json"), JSON.stringify({
+    import_fs21.default.writeFileSync(import_path19.default.join(routerDir, "package.json"), JSON.stringify({
       name: "rudi-router",
       type: "module",
       private: true
     }, null, 2));
     if (copyRouterMcp(routerDir)) {
-      const routerNodeBin = import_path20.default.join(getNodeRuntimeBinDir(), process.platform === "win32" ? "node.exe" : "node");
+      const routerNodeBin = import_path19.default.join(getNodeRuntimeBinDir(), process.platform === "win32" ? "node.exe" : "node");
       writeShimScript("rudi-router", `#!/bin/sh
 # RUDI Router - Master MCP server for all installed stacks
 RUDI_HOME="$HOME/.rudi"
@@ -39845,7 +39884,7 @@ fi
   const results = [];
   let hasIssues = false;
   for (const name of shimNames) {
-    const shimPath = import_path20.default.join(PATHS.bins, name);
+    const shimPath = import_path19.default.join(PATHS.bins, name);
     const validation = validateShim(name);
     const type = getShimType(shimPath);
     const target = getShimTarget(name, shimPath, type);
@@ -39909,7 +39948,7 @@ ${valid} valid, ${broken} broken`);
     if (orphaned.length > 0) {
       console.log(`Removing ${orphaned.length} orphaned shims...`);
       for (const shim of orphaned) {
-        const shimPath = import_path20.default.join(PATHS.bins, shim.name);
+        const shimPath = import_path19.default.join(PATHS.bins, shim.name);
         try {
           import_fs21.default.unlinkSync(shimPath);
           console.log(`  \x1B[32m\u2713\x1B[0m Removed ${shim.name}`);
@@ -39926,7 +39965,7 @@ ${valid} valid, ${broken} broken`);
       process.exit(0);
     }
     if (brokenPackages.size > 0) {
-      const { installPackage: installPackage2 } = await Promise.resolve().then(() => (init_src5(), src_exports));
+      const { installPackage: installPackage2 } = await Promise.resolve().then(() => (init_src4(), src_exports));
       for (const pkg of brokenPackages) {
         if (pkg.startsWith("agent:")) {
           const cleanup = removeBrokenLegacyAgentShims(pkg, brokenWithPkg);
@@ -39961,9 +40000,9 @@ ${valid} valid, ${broken} broken`);
 
 // src/commands/info.js
 var import_fs22 = __toESM(require("fs"), 1);
-var import_path21 = __toESM(require("path"), 1);
+var import_path20 = __toESM(require("path"), 1);
 init_src();
-init_src5();
+init_src4();
 async function showSkillInfo(id, flags) {
   const skill = (await listInstalled("skill")).find((pkg) => pkg.id === id);
   if (!skill) throw new Error(`Package not installed: ${id}`);
@@ -40004,7 +40043,7 @@ async function cmdInfo(args, flags) {
       console.error(`Package not installed: ${pkgId}`);
       process.exit(1);
     }
-    const manifestPath = import_path21.default.join(installPath, "manifest.json");
+    const manifestPath = import_path20.default.join(installPath, "manifest.json");
     let manifest = null;
     if (import_fs22.default.existsSync(manifestPath)) {
       try {
@@ -40074,7 +40113,7 @@ Binaries (${bins.length}):`);
       console.log("\u2500".repeat(50));
       for (const bin of bins) {
         const installedRuntimeBinary = runtimeInspection?.binaries.find((binary) => binary.name === bin);
-        const shimPath = import_path21.default.join(PATHS.bins, bin);
+        const shimPath = import_path20.default.join(PATHS.bins, bin);
         const validation = validateShim(bin);
         const ownership = getShimOwner(bin);
         let shimStatus = "\u2717 no shim";
@@ -40106,7 +40145,7 @@ Binaries: none`);
     }
     const lockName = name.replace(/\//g, "__").replace(/^@/, "");
     const lockDir = kind === "binary" ? "binaries" : kind === "npm" ? "npms" : kind + "s";
-    const lockPath = import_path21.default.join(PATHS.locks, lockDir, `${lockName}.lock.yaml`);
+    const lockPath = import_path20.default.join(PATHS.locks, lockDir, `${lockName}.lock.yaml`);
     if (import_fs22.default.existsSync(lockPath)) {
       console.log(`
 Lockfile: ${lockPath}`);
@@ -40123,40 +40162,40 @@ Lockfile: ${lockPath}`);
 
 // src/commands/studio.js
 var import_fs23 = __toESM(require("fs"), 1);
-var import_path22 = __toESM(require("path"), 1);
-var import_os8 = __toESM(require("os"), 1);
+var import_path21 = __toESM(require("path"), 1);
+var import_os7 = __toESM(require("os"), 1);
 var import_child_process10 = require("child_process");
 var STUDIO_WEBSITE = "https://learnrudi.com";
 var STUDIO_PATHS = {
   darwin: [
     "/Applications/RUDI Studio.app",
-    import_path22.default.join(import_os8.default.homedir(), "Applications/RUDI Studio.app")
+    import_path21.default.join(import_os7.default.homedir(), "Applications/RUDI Studio.app")
   ],
   win32: [
-    import_path22.default.join(import_os8.default.homedir(), "AppData/Local/Programs/RUDI Studio"),
+    import_path21.default.join(import_os7.default.homedir(), "AppData/Local/Programs/RUDI Studio"),
     "C:/Program Files/RUDI Studio"
   ],
   linux: [
     "/opt/RUDI Studio",
-    import_path22.default.join(import_os8.default.homedir(), ".local/share/applications/rudi-studio")
+    import_path21.default.join(import_os7.default.homedir(), ".local/share/applications/rudi-studio")
   ]
 };
 var APP_DATA_PATHS = {
   darwin: [
-    import_path22.default.join(import_os8.default.homedir(), "Library/Application Support/RUDI Studio"),
-    import_path22.default.join(import_os8.default.homedir(), "Library/Application Support/rudi-studio"),
-    import_path22.default.join(import_os8.default.homedir(), "Library/Caches/RUDI Studio"),
-    import_path22.default.join(import_os8.default.homedir(), "Library/Caches/rudi-studio"),
-    import_path22.default.join(import_os8.default.homedir(), "Library/Preferences/com.rudi.studio.plist"),
-    import_path22.default.join(import_os8.default.homedir(), "Library/Saved Application State/com.rudi.studio.savedState")
+    import_path21.default.join(import_os7.default.homedir(), "Library/Application Support/RUDI Studio"),
+    import_path21.default.join(import_os7.default.homedir(), "Library/Application Support/rudi-studio"),
+    import_path21.default.join(import_os7.default.homedir(), "Library/Caches/RUDI Studio"),
+    import_path21.default.join(import_os7.default.homedir(), "Library/Caches/rudi-studio"),
+    import_path21.default.join(import_os7.default.homedir(), "Library/Preferences/com.rudi.studio.plist"),
+    import_path21.default.join(import_os7.default.homedir(), "Library/Saved Application State/com.rudi.studio.savedState")
   ],
   win32: [
-    import_path22.default.join(import_os8.default.homedir(), "AppData/Roaming/RUDI Studio"),
-    import_path22.default.join(import_os8.default.homedir(), "AppData/Local/RUDI Studio")
+    import_path21.default.join(import_os7.default.homedir(), "AppData/Roaming/RUDI Studio"),
+    import_path21.default.join(import_os7.default.homedir(), "AppData/Local/RUDI Studio")
   ],
   linux: [
-    import_path22.default.join(import_os8.default.homedir(), ".config/RUDI Studio"),
-    import_path22.default.join(import_os8.default.homedir(), ".config/rudi-studio")
+    import_path21.default.join(import_os7.default.homedir(), ".config/RUDI Studio"),
+    import_path21.default.join(import_os7.default.homedir(), ".config/rudi-studio")
   ]
 };
 function findStudioPath() {
@@ -40198,7 +40237,7 @@ function findStudioPath() {
 }
 function getStudioVersion(studioPath) {
   if (process.platform === "darwin") {
-    const plistPath = import_path22.default.join(studioPath, "Contents/Info.plist");
+    const plistPath = import_path21.default.join(studioPath, "Contents/Info.plist");
     if (import_fs23.default.existsSync(plistPath)) {
       const content = import_fs23.default.readFileSync(plistPath, "utf-8");
       const match = content.match(/<key>CFBundleShortVersionString<\/key>\s*<string>([^<]+)<\/string>/);
@@ -40207,7 +40246,7 @@ function getStudioVersion(studioPath) {
       }
     }
   } else {
-    const pkgPath = import_path22.default.join(studioPath, "resources/app/package.json");
+    const pkgPath = import_path21.default.join(studioPath, "resources/app/package.json");
     if (import_fs23.default.existsSync(pkgPath)) {
       try {
         const pkg = JSON.parse(import_fs23.default.readFileSync(pkgPath, "utf-8"));
@@ -40606,7 +40645,7 @@ function createDaemonHttpContext() {
 }
 
 // src/daemon/routes/health.js
-init_src5();
+init_src4();
 
 // src/daemon/operations/health.js
 var import_node_os9 = __toESM(require("node:os"), 1);
@@ -40796,7 +40835,7 @@ function buildEnvRoutes(ctx) {
 }
 
 // src/daemon/operations/local-llm.js
-init_src3();
+init_src2();
 var DEFAULT_RUNTIME = "ollama";
 var DEFAULT_TARGET = "mac_host";
 var DEFAULT_CONSUMER_CONTEXT = "host_process";
@@ -41551,9 +41590,9 @@ function buildAgentHostRoutes(ctx, dependencies = {}) {
 var import_crypto2 = __toESM(require("crypto"), 1);
 var fs60 = __toESM(require("fs/promises"), 1);
 var fsSync2 = __toESM(require("fs"), 1);
-var import_path23 = __toESM(require("path"), 1);
-init_src5();
+var import_path22 = __toESM(require("path"), 1);
 init_src4();
+init_src3();
 
 // src/daemon/operations/packages.js
 function normalizePackageKind(rawKind, options = {}) {
@@ -41588,8 +41627,8 @@ function listInstalledStackSummaries(config) {
 }
 
 // src/daemon/operations/secrets.js
-init_src5();
 init_src4();
+init_src3();
 var defaultDependencies3 = Object.freeze({
   getMaskedSecrets,
   getStorageInfo,
@@ -41619,7 +41658,7 @@ var defaultDeps = {
   updateSecretStatus
 };
 async function loadManifest3(installPath) {
-  const manifestPath = import_path23.default.join(installPath, "manifest.json");
+  const manifestPath = import_path22.default.join(installPath, "manifest.json");
   try {
     const content = await fs60.readFile(manifestPath, "utf-8");
     return JSON.parse(content);
@@ -41629,13 +41668,13 @@ async function loadManifest3(installPath) {
 }
 function getBundledBinary2(runtime, binary) {
   const platform = process.platform;
-  const rudiHome = process.env.RUDI_HOME || import_path23.default.join(process.env.HOME || process.env.USERPROFILE || "", ".rudi");
+  const rudiHome = process.env.RUDI_HOME || import_path22.default.join(process.env.HOME || process.env.USERPROFILE || "", ".rudi");
   if (runtime === "node") {
-    const npmPath = platform === "win32" ? import_path23.default.join(rudiHome, "runtimes", "node", "npm.cmd") : import_path23.default.join(rudiHome, "runtimes", "node", "bin", "npm");
+    const npmPath = platform === "win32" ? import_path22.default.join(rudiHome, "runtimes", "node", "npm.cmd") : import_path22.default.join(rudiHome, "runtimes", "node", "bin", "npm");
     if (fsSync2.existsSync(npmPath)) return npmPath;
   }
   if (runtime === "python") {
-    const pipPath = platform === "win32" ? import_path23.default.join(rudiHome, "runtimes", "python", "Scripts", "pip.exe") : import_path23.default.join(rudiHome, "runtimes", "python", "bin", "pip3");
+    const pipPath = platform === "win32" ? import_path22.default.join(rudiHome, "runtimes", "python", "Scripts", "pip.exe") : import_path22.default.join(rudiHome, "runtimes", "python", "bin", "pip3");
     if (fsSync2.existsSync(pipPath)) return pipPath;
   }
   return binary;
@@ -41652,9 +41691,9 @@ function getStackCommand2(manifest) {
   return command;
 }
 function getNodeProjectInfo2(stackPath) {
-  const candidates = [stackPath, import_path23.default.join(stackPath, "node")];
+  const candidates = [stackPath, import_path22.default.join(stackPath, "node")];
   for (const root of candidates) {
-    const packageJsonPath = import_path23.default.join(root, "package.json");
+    const packageJsonPath = import_path22.default.join(root, "package.json");
     if (!fsSync2.existsSync(packageJsonPath)) continue;
     try {
       const content = fsSync2.readFileSync(packageJsonPath, "utf-8");
@@ -41700,7 +41739,7 @@ function getStackEntryPoint2(stackPath, manifest) {
     if (!looksLikeFile) continue;
     return {
       entryArg: arg,
-      entryPath: import_path23.default.join(stackPath, arg)
+      entryPath: import_path22.default.join(stackPath, arg)
     };
   }
   return { entryArg: null, entryPath: null };
@@ -41764,7 +41803,7 @@ async function checkSecrets3(manifest, deps) {
   return { found, missing };
 }
 async function parseEnvExample2(installPath) {
-  const examplePath = import_path23.default.join(installPath, ".env.example");
+  const examplePath = import_path22.default.join(installPath, ".env.example");
   try {
     const content = await fs60.readFile(examplePath, "utf-8");
     const keys = [];
@@ -42178,10 +42217,10 @@ function buildHttpAuthMiddleware(ctx) {
 
 // src/daemon/runtime/bootstrap.js
 var import_fs24 = __toESM(require("fs"), 1);
-var import_path24 = __toESM(require("path"), 1);
+var import_path23 = __toESM(require("path"), 1);
 init_src();
-var PORT_FILE = import_path24.default.join(PATHS.home, "daemon.port");
-var TOKEN_FILE = import_path24.default.join(PATHS.home, "daemon.token");
+var PORT_FILE = import_path23.default.join(PATHS.home, "daemon.port");
+var TOKEN_FILE = import_path23.default.join(PATHS.home, "daemon.token");
 function parseRequestedPort(flags = {}) {
   return Number.parseInt(flags.port, 10) || 0;
 }
@@ -42385,18 +42424,18 @@ async function cmdServe(_args, flags = {}) {
 
 // src/commands/lanes.js
 var import_fs25 = __toESM(require("fs"), 1);
-var import_path26 = __toESM(require("path"), 1);
+var import_path25 = __toESM(require("path"), 1);
 var import_child_process12 = require("child_process");
 
 // src/utils/git-repository.js
-var import_path25 = __toESM(require("path"), 1);
+var import_path24 = __toESM(require("path"), 1);
 var import_child_process11 = require("child_process");
 function getRepoRoot(cwd) {
   const gitCommonDir = (0, import_child_process11.execFileSync)("git", ["rev-parse", "--git-common-dir"], {
     cwd,
     stdio: "pipe"
   }).toString().trim();
-  return import_path25.default.dirname(import_path25.default.resolve(cwd, gitCommonDir));
+  return import_path24.default.dirname(import_path24.default.resolve(cwd, gitCommonDir));
 }
 function parseWorktreeList(output) {
   if (!output || !output.trim()) return [];
@@ -42467,7 +42506,7 @@ function ensureGitRepo(cwd) {
   }
 }
 function resolveOptions(flags) {
-  const cwd = typeof flags.cwd === "string" && flags.cwd.trim() ? import_path26.default.resolve(flags.cwd.trim()) : process.cwd();
+  const cwd = typeof flags.cwd === "string" && flags.cwd.trim() ? import_path25.default.resolve(flags.cwd.trim()) : process.cwd();
   const mainBranch = typeof flags.main === "string" && flags.main.trim() ? flags.main.trim() : "main";
   const devBranch = typeof flags.dev === "string" && flags.dev.trim() ? flags.dev.trim() : "dev";
   return {
@@ -42477,11 +42516,11 @@ function resolveOptions(flags) {
   };
 }
 function defaultDevPath(repoRoot, devBranch) {
-  return import_path26.default.join(import_path26.default.dirname(repoRoot), `${import_path26.default.basename(repoRoot)}-${devBranch}`);
+  return import_path25.default.join(import_path25.default.dirname(repoRoot), `${import_path25.default.basename(repoRoot)}-${devBranch}`);
 }
 function resolveDevPath(repoRoot, devBranch, flags) {
   if (typeof flags["dev-path"] === "string" && flags["dev-path"].trim()) {
-    return import_path26.default.resolve(flags["dev-path"].trim());
+    return import_path25.default.resolve(flags["dev-path"].trim());
   }
   return defaultDevPath(repoRoot, devBranch);
 }
@@ -42612,7 +42651,7 @@ async function lanesInit(flags) {
     printJson(result);
     return;
   }
-  console.log(`Lanes ready for ${import_path26.default.basename(repoRoot)}:`);
+  console.log(`Lanes ready for ${import_path25.default.basename(repoRoot)}:`);
   console.log(`  Main branch: ${mainBranch}`);
   console.log(`  Dev branch: ${devBranch} ${branchResult.createdBranch ? `(created from ${branchResult.sourceRef})` : "(existing)"}`);
   console.log(`  Dev worktree: ${worktreeResult.devPath} ${worktreeResult.createdWorktree ? "(created)" : "(existing)"}`);
@@ -42681,7 +42720,7 @@ async function lanesSync(flags) {
     printJson(result);
     return;
   }
-  console.log(`Lanes synced for ${import_path26.default.basename(repoRoot)}:`);
+  console.log(`Lanes synced for ${import_path25.default.basename(repoRoot)}:`);
   console.log(`  Main: ${mainResult.changed ? "updated" : "already current"}${mainUpstream ? ` (${mainUpstream})` : ""}`);
   console.log(`  Dev: ${devResult.changed ? "updated" : "already current"}${devUpstream ? ` (${devUpstream})` : ""}`);
   console.log(`  Dev worktree: ${devPath}`);
@@ -42893,7 +42932,7 @@ async function cmdLocalLlm(args, flags, deps = {}) {
 }
 
 // src/commands/runtime.js
-init_src5();
+init_src4();
 function runtimeName(id) {
   return String(id || "").replace(/^runtime:/, "");
 }

@@ -10,7 +10,8 @@
  *   rudi list --json              Output as JSON
  */
 
-import { listInstalled, matchesSkillFilters, normalizeSkillFilters } from '@learnrudi/core';
+import { listInventory } from '../native-skills/inventory.js';
+import { matchesSkillFilters, normalizeSkillFilters } from '@learnrudi/core';
 import { detectAllMcpServers, getInstalledAgents, getMcpServerSummary, AGENT_CONFIGS } from '@learnrudi/mcp';
 import { cmdAgent } from './agent-host.js';
 import { formatOperatorSkillLine, formatRelatedSkillsLine } from './related-skills.js';
@@ -162,7 +163,7 @@ export async function cmdList(args, flags) {
   }
 
   try {
-    let packages = await listInstalled(kind);
+    let packages = await listInventory(kind);
     const filters = normalizeSkillFilters(flags);
 
     // Filter by category (mainly for skills/workflows)

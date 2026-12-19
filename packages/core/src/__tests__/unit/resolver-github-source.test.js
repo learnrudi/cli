@@ -1,7 +1,25 @@
 import { test } from 'node:test';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import assert from 'node:assert/strict';
 
-test('resolvePackage turns a public GitHub tree into a pinned stack and operator skill', async () => {
+test('resolvePackage turns a public GitHub tree into a pinned stack and operator skill', async t => {
+  // The stack's Node runtime lookup must work without a prewarmed workstation cache.
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'rudi-github-resolver-'));
+  const previousHome = process.env.RUDI_HOME;
+  process.env.RUDI_HOME = home;
+  t.after(() => {
+    if (previousHome === undefined) delete process.env.RUDI_HOME;
+    else process.env.RUDI_HOME = previousHome;
+    fs.rmSync(home, { recursive: true, force: true });
+  });
+  fs.mkdirSync(path.join(home, 'cache'));
+  fs.writeFileSync(path.join(home, 'cache/registry.json'), JSON.stringify({
+    schemaVersion: '2',
+    packages: { 'runtime:node': { id: 'runtime:node', kind: 'runtime', name: 'Node', version: '22' } },
+  }));
+
   const previousFetch = globalThis.fetch;
   const commit = '0123456789abcdef0123456789abcdef01234567';
   const stackPath = 'catalog/stacks/demo';

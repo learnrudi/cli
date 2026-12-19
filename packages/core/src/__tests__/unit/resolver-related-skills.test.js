@@ -1,8 +1,23 @@
-import { test } from 'node:test';
+import { after, afterEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+
+// The environment package captures RUDI_HOME on first import. Keep that path
+// stable and reset the fixture between tests, even on equal file timestamps.
+const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rudi-related-skills-'));
+const registryRoot = path.join(root, 'registry');
+const rudiHome = path.join(root, '.rudi');
+process.env.RUDI_HOME = rudiHome;
+process.env.USE_LOCAL_REGISTRY = 'true';
+process.env.RUDI_REGISTRY_ROOT = registryRoot;
+
+afterEach(() => {
+  fs.rmSync(registryRoot, { recursive: true, force: true });
+  fs.rmSync(rudiHome, { recursive: true, force: true });
+});
+after(() => fs.rmSync(root, { recursive: true, force: true }));
 
 function writeJson(filePath, value) {
   fs.mkdirSync(path.dirname(filePath), { recursive: true });
@@ -10,14 +25,6 @@ function writeJson(filePath, value) {
 }
 
 test('resolvePackage surfaces related skills without adding them to dependency install order', async () => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rudi-related-skills-'));
-  const registryRoot = path.join(root, 'registry');
-  const rudiHome = path.join(root, '.rudi');
-
-  process.env.RUDI_HOME = rudiHome;
-  process.env.USE_LOCAL_REGISTRY = 'true';
-  process.env.RUDI_REGISTRY_ROOT = registryRoot;
-
   writeJson(path.join(registryRoot, 'index.json'), {
     schemaVersion: '2',
     packages: {
@@ -81,19 +88,9 @@ test('resolvePackage surfaces related skills without adding them to dependency i
   );
   assert.equal(resolved.relatedSkills[0].path, 'catalog/skills/shortform-your-words-script.md');
   assert.deepEqual(getInstallOrder(resolved).map((pkg) => pkg.id), ['stack:video-editor']);
-
-  fs.rmSync(root, { recursive: true, force: true });
 });
 
 test('resolvePackage rejects a stack whose primary operator skill is missing', async () => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rudi-missing-operator-skill-'));
-  const registryRoot = path.join(root, 'registry');
-  const rudiHome = path.join(root, '.rudi');
-
-  process.env.RUDI_HOME = rudiHome;
-  process.env.USE_LOCAL_REGISTRY = 'true';
-  process.env.RUDI_REGISTRY_ROOT = registryRoot;
-
   writeJson(path.join(registryRoot, 'index.json'), {
     schemaVersion: '2',
     packages: {
@@ -118,19 +115,9 @@ test('resolvePackage rejects a stack whose primary operator skill is missing', a
     resolvePackage('stack:demo'),
     /stack:demo requires related\.operatorSkill/
   );
-
-  fs.rmSync(root, { recursive: true, force: true });
 });
 
 test('resolvePackage rejects an operator skill omitted from related.skills', async () => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rudi-unrelated-operator-skill-'));
-  const registryRoot = path.join(root, 'registry');
-  const rudiHome = path.join(root, '.rudi');
-
-  process.env.RUDI_HOME = rudiHome;
-  process.env.USE_LOCAL_REGISTRY = 'true';
-  process.env.RUDI_REGISTRY_ROOT = registryRoot;
-
   writeJson(path.join(registryRoot, 'index.json'), {
     schemaVersion: '2',
     packages: {
@@ -166,19 +153,9 @@ test('resolvePackage rejects an operator skill omitted from related.skills', asy
     resolvePackage('stack:demo'),
     /related\.operatorSkill must appear in related\.skills/
   );
-
-  fs.rmSync(root, { recursive: true, force: true });
 });
 
 test('resolvePackage rejects an unknown primary operator skill package', async () => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rudi-unknown-operator-skill-'));
-  const registryRoot = path.join(root, 'registry');
-  const rudiHome = path.join(root, '.rudi');
-
-  process.env.RUDI_HOME = rudiHome;
-  process.env.USE_LOCAL_REGISTRY = 'true';
-  process.env.RUDI_REGISTRY_ROOT = registryRoot;
-
   writeJson(path.join(registryRoot, 'index.json'), {
     schemaVersion: '2',
     packages: {
@@ -206,19 +183,9 @@ test('resolvePackage rejects an unknown primary operator skill package', async (
     resolvePackage('stack:demo'),
     /operator skill package not found: skill:missing/
   );
-
-  fs.rmSync(root, { recursive: true, force: true });
 });
 
 test('resolvePackage installs workflow-required skills as dependencies', async () => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rudi-workflow-skills-'));
-  const registryRoot = path.join(root, 'registry');
-  const rudiHome = path.join(root, '.rudi');
-
-  process.env.RUDI_HOME = rudiHome;
-  process.env.USE_LOCAL_REGISTRY = 'true';
-  process.env.RUDI_REGISTRY_ROOT = registryRoot;
-
   writeJson(path.join(registryRoot, 'index.json'), {
     schemaVersion: '2',
     packages: {
@@ -271,6 +238,4 @@ test('resolvePackage installs workflow-required skills as dependencies', async (
     getInstallOrder(resolved).map((pkg) => pkg.id),
     ['skill:shortform-your-words-script', 'workflow:daily-brief']
   );
-
-  fs.rmSync(root, { recursive: true, force: true });
 });
