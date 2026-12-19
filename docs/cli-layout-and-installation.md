@@ -278,6 +278,10 @@ Tool indexing omits linked values. Stacks must support discovery before authenti
 
 ## Local skill links
 
+Registry lookup and skill discovery share the same RUDI home. With
+`RUDI_HOME` set, registry searches use `$RUDI_HOME/cache/registry.json`.
+A temporary test home therefore has its own catalog cache.
+
 Use the optional `$RUDI_HOME/skill-links.json` (default `~/.rudi/skill-links.json`)
 to associate installed skills with stacks on this machine. Keep private names
 out of registry manifests. For example, a locally installed review workflow
