@@ -2,10 +2,108 @@
 
 // src/router-mcp.js
 import { spawn } from "child_process";
-import * as fs3 from "fs";
-import * as path3 from "path";
+import * as fs4 from "fs";
+import * as path5 from "path";
 import * as readline from "readline";
-import * as os from "os";
+import * as os2 from "os";
+
+// packages/secrets/src/index.js
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+import * as fs from "fs";
+import * as path2 from "path";
+
+// packages/env/src/index.js
+import path from "path";
+import os from "os";
+var RUDI_HOME = process.env.RUDI_HOME ? path.resolve(process.env.RUDI_HOME) : path.join(os.homedir(), ".rudi");
+var CLAUDE_HOME = process.env.CLAUDE_HOME ? path.resolve(process.env.CLAUDE_HOME) : path.join(os.homedir(), ".claude");
+var PATHS = {
+  // Root
+  home: RUDI_HOME,
+  // Installed machine-local applications
+  apps: path.join(RUDI_HOME, "apps"),
+  // Installed RUDI packages
+  packages: path.join(RUDI_HOME, "packages"),
+  stacks: path.join(RUDI_HOME, "stacks"),
+  skills: path.join(RUDI_HOME, "skills"),
+  prompts: path.join(RUDI_HOME, "skills"),
+  // Backward compat alias -> skills
+  workflows: path.join(RUDI_HOME, "workflows"),
+  // Durable generated artifacts. `output/` is retained only as a legacy
+  // compatibility path while existing consumers migrate to `outputs/`.
+  outputs: path.join(RUDI_HOME, "outputs"),
+  legacyOutput: path.join(RUDI_HOME, "output"),
+  // Runtimes (interpreters: node, python, deno, bun)
+  runtimes: path.join(RUDI_HOME, "runtimes"),
+  // Binaries (utility CLIs: ffmpeg, imagemagick, ripgrep, etc.)
+  binaries: path.join(RUDI_HOME, "binaries"),
+  // Legacy RUDI-managed agent metadata. Retained only for explicit migration
+  // and removal; native Agent Hosts are discovered outside ~/.rudi.
+  agents: path.join(RUDI_HOME, "agents"),
+  // Runtime binaries (content-addressed)
+  store: path.join(RUDI_HOME, "store"),
+  // Shims (symlinks to store/)
+  bins: path.join(RUDI_HOME, "bins"),
+  // Lockfiles
+  locks: path.join(RUDI_HOME, "locks"),
+  // Secrets (OS Keychain preferred, encrypted file fallback)
+  vault: path.join(RUDI_HOME, "vault"),
+  // Database (shared with Studio)
+  db: RUDI_HOME,
+  dbFile: path.join(RUDI_HOME, "rudi.db"),
+  // Cache
+  cache: path.join(RUDI_HOME, "cache"),
+  registryCache: path.join(RUDI_HOME, "cache", "registry.json"),
+  // Config
+  config: path.join(RUDI_HOME, "config.json"),
+  // Logs
+  logs: path.join(RUDI_HOME, "logs")
+};
+
+// packages/secrets/src/index.js
+var runOp = promisify(execFile);
+var SECRETS_FILE = path2.join(PATHS.home, "secrets.json");
+function isSecretsObject(value) {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+function loadSecretsWithoutMutation() {
+  try {
+    if (!fs.existsSync(SECRETS_FILE)) return {};
+    const content = fs.readFileSync(SECRETS_FILE, "utf-8");
+    const secrets = JSON.parse(content);
+    return isSecretsObject(secrets) ? secrets : {};
+  } catch {
+    return {};
+  }
+}
+function validateLink(stack, name, reference) {
+  const parts = typeof reference === "string" ? reference.slice(5).split("/") : [];
+  if (typeof stack !== "string" || !/^[a-z0-9][a-z0-9_-]*$/.test(stack) || typeof name !== "string" || !/^[A-Z][A-Z0-9_]*$/.test(name) || !reference?.startsWith?.("op://") || reference.length > 2048 || ![3, 4].includes(parts.length) || parts.some((part) => !part.trim() || !/^[a-zA-Z0-9_. -]+$/.test(part))) {
+    throw new Error("Expected stack, UPPER_CASE name and op://vault/item/[section/]field");
+  }
+}
+async function resolveStackSecret(name, stackId, { discovery = false } = {}) {
+  const entry = loadSecretsWithoutMutation()[name];
+  if (typeof entry === "string") return entry || null;
+  if (!entry) return null;
+  if (discovery) throw new Error("Linked credentials require cached discovery. Run rudi index.");
+  if (entry.provider !== "1password" || entry.stack !== stackId?.replace(/^stack:/, "")) {
+    throw new Error("Credential is not bound to this stack");
+  }
+  validateLink(entry.stack, name, entry.reference);
+  try {
+    const { stdout } = await runOp("op", ["read", "--no-newline", entry.reference], {
+      timeout: 2e4,
+      killSignal: "SIGKILL",
+      maxBuffer: 65536,
+      windowsHide: true
+    });
+    if (stdout && !stdout.includes("\0")) return stdout;
+  } catch {
+  }
+  throw new Error("1Password resolution failed. Check op installation, sign-in and vault access.");
+}
 
 // packages/mcp/src/tool-names.js
 import { createHash } from "node:crypto";
@@ -182,8 +280,8 @@ function createRouterDispatcher(options) {
 }
 
 // src/router-settings.js
-import fs from "node:fs";
-import path from "node:path";
+import fs2 from "node:fs";
+import path3 from "node:path";
 function invalid(detail) {
   throw new Error(`Invalid router-settings.json: ${detail}`);
 }
@@ -210,11 +308,11 @@ function validateTimeouts(timeouts) {
   }
 }
 function loadRouterSettings(rudiHome) {
-  const file = path.join(rudiHome, "router-settings.json");
+  const file = path3.join(rudiHome, "router-settings.json");
   let raw;
   try {
-    if (fs.statSync(file).size > 1024 * 1024) invalid("file exceeds 1 MiB");
-    raw = fs.readFileSync(file, "utf8");
+    if (fs2.statSync(file).size > 1024 * 1024) invalid("file exceeds 1 MiB");
+    raw = fs2.readFileSync(file, "utf8");
   } catch (error) {
     if (error.code === "ENOENT") return {};
     if (error.message.startsWith("Invalid router-settings.json:")) throw error;
@@ -240,33 +338,33 @@ function loadRouterSettings(rudiHome) {
 }
 
 // src/router-results.js
-import fs2 from "node:fs";
-import path2 from "node:path";
+import fs3 from "node:fs";
+import path4 from "node:path";
 import { randomUUID } from "node:crypto";
 function createResultReceipt(rudiHome, metadata) {
-  const directory = path2.join(rudiHome, "outputs", "router-results");
-  const file = path2.join(directory, `${randomUUID()}.json`);
+  const directory = path4.join(rudiHome, "outputs", "router-results");
+  const file = path4.join(directory, `${randomUUID()}.json`);
   const record = { schemaVersion: 1, routerPid: process.pid, ...metadata };
   return {
     file,
     write(state) {
       const temporary = `${file}.${randomUUID()}.tmp`;
       try {
-        fs2.mkdirSync(directory, { recursive: true, mode: 448 });
-        if (!fs2.lstatSync(directory).isDirectory()) return false;
-        fs2.chmodSync(directory, 448);
-        fs2.writeFileSync(temporary, JSON.stringify({
+        fs3.mkdirSync(directory, { recursive: true, mode: 448 });
+        if (!fs3.lstatSync(directory).isDirectory()) return false;
+        fs3.chmodSync(directory, 448);
+        fs3.writeFileSync(temporary, JSON.stringify({
           ...record,
           ...state,
           updatedAt: (/* @__PURE__ */ new Date()).toISOString()
         }) + "\n", { flag: "wx", mode: 384 });
-        fs2.renameSync(temporary, file);
+        fs3.renameSync(temporary, file);
         return true;
       } catch {
         return false;
       } finally {
         try {
-          fs2.unlinkSync(temporary);
+          fs3.unlinkSync(temporary);
         } catch {
         }
       }
@@ -275,10 +373,9 @@ function createResultReceipt(rudiHome, metadata) {
 }
 
 // src/router-mcp.js
-var RUDI_HOME = process.env.RUDI_HOME || path3.join(os.homedir(), ".rudi");
-var RUDI_JSON_PATH = path3.join(RUDI_HOME, "rudi.json");
-var SECRETS_PATH = path3.join(RUDI_HOME, "secrets.json");
-var TOOL_INDEX_PATH = path3.join(RUDI_HOME, "cache", "tool-index.json");
+var RUDI_HOME2 = process.env.RUDI_HOME || path5.join(os2.homedir(), ".rudi");
+var RUDI_JSON_PATH = path5.join(RUDI_HOME2, "rudi.json");
+var TOOL_INDEX_PATH = path5.join(RUDI_HOME2, "cache", "tool-index.json");
 var REQUEST_TIMEOUT_MS = 3e4;
 var SPEECH_TIMEOUT_MS = 15e4;
 var MAX_OUTSTANDING_REQUESTS = 128;
@@ -324,23 +421,23 @@ function hasProcessExited(proc) {
   return proc.exitCode !== null || proc.signalCode !== null;
 }
 function existingDirectory(dirPath) {
-  return typeof dirPath === "string" && fs3.existsSync(dirPath) && fs3.statSync(dirPath).isDirectory();
+  return typeof dirPath === "string" && fs4.existsSync(dirPath) && fs4.statSync(dirPath).isDirectory();
 }
 function getRudiExecutionPathEntries() {
-  const entries = [path3.join(RUDI_HOME, "bins")];
+  const entries = [path5.join(RUDI_HOME2, "bins")];
   for (const runtimeBin of [
-    path3.join(RUDI_HOME, "runtimes", "node", "bin"),
-    path3.join(RUDI_HOME, "runtimes", "python", "bin")
+    path5.join(RUDI_HOME2, "runtimes", "node", "bin"),
+    path5.join(RUDI_HOME2, "runtimes", "python", "bin")
   ]) {
     if (existingDirectory(runtimeBin)) {
       entries.push(runtimeBin);
     }
   }
-  const binariesRoot = path3.join(RUDI_HOME, "binaries");
+  const binariesRoot = path5.join(RUDI_HOME2, "binaries");
   if (existingDirectory(binariesRoot)) {
-    for (const entry of fs3.readdirSync(binariesRoot, { withFileTypes: true })) {
+    for (const entry of fs4.readdirSync(binariesRoot, { withFileTypes: true })) {
       if (entry.isDirectory()) {
-        entries.push(path3.join(binariesRoot, entry.name));
+        entries.push(path5.join(binariesRoot, entry.name));
       }
     }
   }
@@ -349,12 +446,12 @@ function getRudiExecutionPathEntries() {
 function prependRudiExecutionPath(env) {
   const seen = /* @__PURE__ */ new Set();
   const entries = [];
-  for (const entry of [...getRudiExecutionPathEntries(), ...(env.PATH || "").split(path3.delimiter)]) {
+  for (const entry of [...getRudiExecutionPathEntries(), ...(env.PATH || "").split(path5.delimiter)]) {
     if (!entry || seen.has(entry)) continue;
     seen.add(entry);
     entries.push(entry);
   }
-  env.PATH = entries.join(path3.delimiter);
+  env.PATH = entries.join(path5.delimiter);
 }
 function isProcessUsable(proc) {
   return proc && !hasProcessExited(proc) && !proc.killed;
@@ -434,7 +531,7 @@ function cleanupServerPool() {
 }
 function loadRudiConfig() {
   try {
-    const content = fs3.readFileSync(RUDI_JSON_PATH, "utf-8");
+    const content = fs4.readFileSync(RUDI_JSON_PATH, "utf-8");
     return JSON.parse(content);
   } catch (err) {
     log(`Failed to load rudi.json: ${err.message}`);
@@ -443,45 +540,34 @@ function loadRudiConfig() {
 }
 function loadToolIndex() {
   try {
-    const content = fs3.readFileSync(TOOL_INDEX_PATH, "utf-8");
+    const content = fs4.readFileSync(TOOL_INDEX_PATH, "utf-8");
     return JSON.parse(content);
   } catch {
     return null;
   }
 }
-function loadSecrets() {
-  try {
-    const content = fs3.readFileSync(SECRETS_PATH, "utf-8");
-    return JSON.parse(content);
-  } catch {
-    return {};
-  }
-}
-function getStackSecrets(stackId) {
-  const allSecrets = loadSecrets();
+async function getStackSecrets(stackId, discovery) {
   const stackConfig = rudiConfig?.stacks?.[stackId];
   if (!stackConfig?.secrets) return {};
   const result = {};
   for (const secretDef of stackConfig.secrets) {
     const name = typeof secretDef === "string" ? secretDef : secretDef.name || secretDef.key;
     if (!name) continue;
-    if (allSecrets[name]) {
-      result[name] = allSecrets[name];
-    }
+    const value = await resolveStackSecret(name, stackId, { discovery });
+    if (value) result[name] = value;
   }
   return result;
 }
-function spawnStackServer(stackId, stackConfig) {
+function spawnStackServer(stackId, stackConfig, secrets) {
   const launch = stackConfig.launch;
   if (!launch || !launch.bin) {
     throw new Error(`Stack ${stackId} has no launch configuration`);
   }
   if (stackConfig.runtime === "binary") {
-    if (!fs3.existsSync(launch.bin)) {
+    if (!fs4.existsSync(launch.bin)) {
       throw new Error(`Binary not found for stack ${stackId}: ${launch.bin}`);
     }
   }
-  const secrets = getStackSecrets(stackId);
   const env = { ...process.env, ...routerSettings[stackId]?.env, ...secrets };
   prependRudiExecutionPath(env);
   debug(`Spawning stack ${stackId}: ${launch.bin} ${launch.args?.join(" ")}`);
@@ -544,7 +630,18 @@ function spawnStackServer(stackId, stackConfig) {
   });
   return server;
 }
-function getOrSpawnServer(stackId) {
+var starting = /* @__PURE__ */ new Map();
+async function getOrSpawnServer(stackId, discovery = false) {
+  if (starting.has(stackId)) return starting.get(stackId);
+  const pending = startServer(stackId, discovery);
+  starting.set(stackId, pending);
+  try {
+    return await pending;
+  } finally {
+    starting.delete(stackId);
+  }
+}
+async function startServer(stackId, discovery) {
   const existing = serverPool.get(stackId);
   if (existing && isProcessUsable(existing.process) && !existing.terminating) {
     markServerUsed(existing);
@@ -560,7 +657,7 @@ function getOrSpawnServer(stackId) {
   if (!stackConfig.installed) {
     throw new Error(`Stack not installed: ${stackId}`);
   }
-  const server = spawnStackServer(stackId, stackConfig);
+  const server = spawnStackServer(stackId, stackConfig, await getStackSecrets(stackId, discovery));
   serverPool.set(stackId, server);
   return server;
 }
@@ -578,7 +675,7 @@ async function sendToStack(server, request, timeoutMs = REQUEST_TIMEOUT_MS) {
     const timeout = setTimeout(() => {
       if (request.method === "tools/call") {
         const label = `${server.stackId}.${request.params.name}`;
-        const receipt = createResultReceipt(RUDI_HOME, {
+        const receipt = createResultReceipt(RUDI_HOME2, {
           requestId: request.id,
           stackId: server.stackId,
           tool: request.params.name,
@@ -651,7 +748,7 @@ async function discoverStackTools() {
       continue;
     }
     try {
-      const server = getOrSpawnServer(stackId);
+      const server = await getOrSpawnServer(stackId, true);
       await initializeStack(server, stackId);
       const response = await sendToStack(server, {
         jsonrpc: "2.0",
@@ -675,7 +772,7 @@ async function executeStackTool({ stackId, toolName, arguments: arguments_ }) {
   if (!rudiConfig?.stacks?.[stackId]) {
     throw new Error(`Stack not found: ${stackId}`);
   }
-  const server = getOrSpawnServer(stackId);
+  const server = await getOrSpawnServer(stackId);
   await initializeStack(server, stackId);
   const deadlines = routerSettings[stackId]?.toolTimeoutMs;
   const timeoutMs = deadlines && Object.hasOwn(deadlines, toolName) ? deadlines[toolName] : stackId === "stack:speech-generator" && toolName === "generate_speech" ? SPEECH_TIMEOUT_MS : REQUEST_TIMEOUT_MS;
@@ -711,7 +808,7 @@ async function main() {
   log(`Live tools/list: ${LIVE_TOOL_LIST ? "enabled" : "disabled"}`);
   log(`Tool name style: ${TOOL_NAME_STYLE}`);
   rudiConfig = loadRudiConfig();
-  routerSettings = loadRouterSettings(RUDI_HOME);
+  routerSettings = loadRouterSettings(RUDI_HOME2);
   const stackCount = Object.keys(rudiConfig.stacks || {}).length;
   log(`Loaded ${stackCount} stacks from rudi.json`);
   toolIndex = loadToolIndex();
