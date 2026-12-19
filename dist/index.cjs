@@ -235,7 +235,7 @@ function readSkillCandidates(root) {
   const candidates = [];
   for (const entry of import_fs.default.readdirSync(root.path, { withFileTypes: true })) {
     if (entry.name.startsWith(".")) continue;
-    if (entry.isFile() && entry.name.endsWith(".md")) {
+    if (entry.isFile() && entry.name.endsWith(".md") && entry.name !== "AGENTS.md") {
       const name = entry.name.replace(/\.md$/, "");
       const filePath = import_path.default.join(root.path, entry.name);
       candidates.push({
@@ -22168,12 +22168,84 @@ function printPackageLifecycle(pkg, indent = "") {
   }
 }
 
+// src/commands/related-skills.js
+function normalizeSkillId(value) {
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  return trimmed.startsWith("skill:") ? trimmed : trimmed.startsWith("prompt:") ? trimmed.replace(/^prompt:/, "skill:") : trimmed.includes(":") ? null : `skill:${trimmed}`;
+}
+function getOperatorSkillId(pkg) {
+  return normalizeSkillId(pkg?.related?.operatorSkill);
+}
+function formatOperatorSkillLine(pkg, options = {}) {
+  const { label = "Operator skill" } = options;
+  const id = getOperatorSkillId(pkg);
+  if (!id) return null;
+  return `${label}: ${id}`;
+}
+function getRelatedSkillIds(pkg) {
+  const skills = Array.isArray(pkg?.related?.skills) ? pkg.related.skills : [];
+  const ids = [];
+  const seen = /* @__PURE__ */ new Set();
+  for (const value of skills) {
+    const id = normalizeSkillId(value);
+    if (!id || seen.has(id)) continue;
+    seen.add(id);
+    ids.push(id);
+  }
+  return ids;
+}
+function buildRelatedSkillUpdatePlan(resolved, installedPackages = []) {
+  const installedById = new Map(
+    (Array.isArray(installedPackages) ? installedPackages : []).filter((pkg) => typeof pkg?.id === "string" && pkg.kind === "skill" && pkg.source === "rudi").map((pkg) => [pkg.id, pkg])
+  );
+  const relatedSkills = Array.isArray(resolved?.relatedSkills) ? resolved.relatedSkills : [];
+  const selected = [];
+  const notInstalled = [];
+  const seen = /* @__PURE__ */ new Set();
+  for (const relatedSkill of relatedSkills) {
+    const id = normalizeSkillId(relatedSkill?.id);
+    if (!id || seen.has(id)) continue;
+    seen.add(id);
+    const installed = installedById.get(id);
+    if (installed) {
+      selected.push(installed);
+    } else {
+      notInstalled.push(id);
+    }
+  }
+  return {
+    selected,
+    notInstalled
+  };
+}
+function formatRelatedSkillsLine(pkg, options = {}) {
+  const { label = "Related skills" } = options;
+  const operatorSkill = getOperatorSkillId(pkg);
+  const local = new Set(localSkillIds(pkg));
+  const ids = getRelatedSkillIds(pkg).filter((id) => id !== operatorSkill && !local.has(id));
+  if (ids.length === 0) return null;
+  return `${label}: ${ids.join(", ")}`;
+}
+function localSkillIds(pkg) {
+  return Array.isArray(pkg?.related?.localSkills) ? pkg.related.localSkills : [];
+}
+function formatLocalSkillsLine(pkg) {
+  const ids = localSkillIds(pkg);
+  return ids.length ? `Local skills: ${ids.join(", ")}` : null;
+}
+
 // src/commands/skill-display.js
 function printSkillDetails(pkg, indent = "    ") {
   if (!["skill", "stack"].includes(pkg.kind)) return;
   if (pkg.category) console.log(`${indent}Category: ${pkg.category}`);
+  const localSkillsLine = formatLocalSkillsLine(pkg);
+  if (localSkillsLine) console.log(indent + localSkillsLine);
   if (pkg.kind === "skill") {
+    if (pkg.related?.stacks?.length) console.log(`${indent}Related stacks: ${pkg.related.stacks.join(", ")}`);
     console.log(`${indent}Role: ${pkg.skillRole || "unknown"}`);
+    if (pkg.nativeAlias) console.log(`${indent}Native alias: ${pkg.nativeAlias}`);
     if (pkg.operatorFor?.length) console.log(`${indent}Operator for: ${pkg.operatorFor.join(", ")}`);
   }
   for (const [field, label] of [["capabilities", "Capabilities"], ["domains", "Domains"], ["providers", "Providers"]]) {
@@ -22961,10 +23033,12 @@ function getNativeSkillReceiptRoot(options = {}) {
   const rudiHome = import_node_path5.default.resolve(env.RUDI_HOME || import_node_path5.default.join(taskHome(options), ".rudi"));
   return import_node_path5.default.join(rudiHome, "state", "native-skills");
 }
-async function nativeSkillRule(host, skill, options) {
-  assertSupportedHost(host);
-  normalizeNativeSkillName(skill);
-  const policyPath = import_node_path5.default.join(import_node_path5.default.dirname(import_node_path5.default.dirname(getNativeSkillReceiptRoot(options))), "native-skills.json");
+async function readSkillSettings(filename, options = {}) {
+  if (!["native-skills.json", "skill-links.json"].includes(filename)) {
+    throw new Error("Unknown skill settings file");
+  }
+  const home = import_node_path5.default.dirname(import_node_path5.default.dirname(getNativeSkillReceiptRoot(options)));
+  const policyPath = import_node_path5.default.join(home, filename);
   await assertNoSymlinkPathComponents(policyPath, "Native skill policy path", { allowMissingTail: true });
   let content;
   try {
@@ -22973,11 +23047,23 @@ async function nativeSkillRule(host, skill, options) {
     if (stat.size > 1024 * 1024) throw new Error("Native skill policy exceeds 1 MiB");
     content = await fsp.readFile(policyPath, "utf8");
   } catch (error) {
-    if (error.code === "ENOENT") return { name: normalizeNativeSkillName(skill), allowed: true };
+    if (error.code === "ENOENT") return void 0;
     throw error;
   }
-  const policy = validateNativeSkillPolicy(JSON.parse(content));
-  return resolveNativeSkillRule(policy, skill.id, host);
+  try {
+    return JSON.parse(content);
+  } catch {
+    throw new Error(`Invalid JSON in ${filename}`);
+  }
+}
+async function readNativeSkillPolicy(options = {}) {
+  const value = await readSkillSettings("native-skills.json", options);
+  return value === void 0 ? { schemaVersion: 1, skills: {} } : validateNativeSkillPolicy(value);
+}
+async function nativeSkillRule(host, skill, options) {
+  assertSupportedHost(host);
+  normalizeNativeSkillName(skill);
+  return resolveNativeSkillRule(await readNativeSkillPolicy(options), skill.id, host);
 }
 function configuredNativeSkillHosts(installedAgents = []) {
   const ids = new Set((installedAgents || []).map((agent) => agent?.id).filter(Boolean));
@@ -23938,6 +24024,68 @@ async function getManagedNativeSkillHosts(skill, options = {}) {
 
 // src/commands/skills.js
 init_src5();
+
+// src/native-skills/inventory.js
+init_src5();
+function combineAliases(packages, policy) {
+  const skills = new Map(packages.filter((pkg) => pkg.kind === "skill").map((pkg) => [pkg.id, pkg]));
+  const hidden = /* @__PURE__ */ new Set();
+  for (const [id, rule] of Object.entries(policy.skills)) {
+    if (!rule.name || !resolveNativeSkillRule(policy, id, "claude").allowed) continue;
+    const owner = skills.get(id);
+    const alias = skills.get(`skill:${rule.name}`);
+    if (!owner || owner.source === "claude" || alias?.source !== "claude") continue;
+    if (owner.conflictingPaths || alias.conflictingPaths) continue;
+    owner.nativeAlias = rule.name;
+    hidden.add(alias);
+  }
+  return packages.filter((pkg) => !hidden.has(pkg));
+}
+function validateLinks(value) {
+  if (value?.schemaVersion !== 1 || !value.skills || typeof value.skills !== "object" || Array.isArray(value.skills) || Object.keys(value).length !== 2) {
+    throw new Error("Invalid skill-links.json: expected schemaVersion 1 and skills object");
+  }
+  for (const [id, stacks] of Object.entries(value.skills)) {
+    if (!/^skill:[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id) || !Array.isArray(stacks) || stacks.some((stack) => typeof stack !== "string" || !/^stack:[a-z0-9]+(?:-[a-z0-9]+)*$/.test(stack)) || new Set(stacks).size !== stacks.length) {
+      throw new Error("Invalid skill-links.json: expected skill IDs and unique stack IDs");
+    }
+  }
+  return value.skills;
+}
+function addLocalLinks(packages, links) {
+  const byId = new Map(packages.map((pkg) => [pkg.id, pkg]));
+  for (const [id, stackIds] of Object.entries(links)) {
+    const skill = byId.get(id);
+    if (skill?.kind !== "skill") continue;
+    for (const stackId of stackIds) {
+      const stack = byId.get(stackId);
+      if (stack?.kind !== "stack") continue;
+      skill.related ??= {};
+      skill.related.stacks ??= [];
+      if (!skill.related.stacks.includes(stackId)) skill.related.stacks.push(stackId);
+      stack.related ??= {};
+      stack.related.skills ??= [];
+      if (stack.related.skills.includes(id)) continue;
+      stack.related.skills.push(id);
+      stack.related.localSkills ??= [];
+      stack.related.localSkills.push(id);
+    }
+  }
+}
+async function listInventory(kind) {
+  if (kind && !["skill", "stack"].includes(kind)) return listInstalled(kind);
+  const settings = await readSkillSettings("skill-links.json");
+  const links = settings === void 0 ? null : validateLinks(settings);
+  const packages = await listInstalled(kind);
+  if (!links && kind === "stack") return packages;
+  if (links && kind) {
+    const otherKind = kind === "stack" ? "skill" : "stack";
+    packages.push(...await listInstalled(otherKind));
+  }
+  const rows = combineAliases(packages, await readNativeSkillPolicy());
+  if (links) addLocalLinks(rows, links);
+  return kind ? rows.filter((pkg) => pkg.kind === kind) : rows;
+}
 
 // src/commands/list.js
 init_src5();
@@ -31959,66 +32107,6 @@ async function cmdAgent(args = [], flags = {}, passthrough = [], dependencies = 
   throw new Error(`Unknown rudi agent command: ${subcommand}`);
 }
 
-// src/commands/related-skills.js
-function normalizeSkillId(value) {
-  if (typeof value !== "string") return null;
-  const trimmed = value.trim();
-  if (!trimmed) return null;
-  return trimmed.startsWith("skill:") ? trimmed : trimmed.startsWith("prompt:") ? trimmed.replace(/^prompt:/, "skill:") : trimmed.includes(":") ? null : `skill:${trimmed}`;
-}
-function getOperatorSkillId(pkg) {
-  return normalizeSkillId(pkg?.related?.operatorSkill);
-}
-function formatOperatorSkillLine(pkg, options = {}) {
-  const { label = "Operator skill" } = options;
-  const id = getOperatorSkillId(pkg);
-  if (!id) return null;
-  return `${label}: ${id}`;
-}
-function getRelatedSkillIds(pkg) {
-  const skills = Array.isArray(pkg?.related?.skills) ? pkg.related.skills : [];
-  const ids = [];
-  const seen = /* @__PURE__ */ new Set();
-  for (const value of skills) {
-    const id = normalizeSkillId(value);
-    if (!id || seen.has(id)) continue;
-    seen.add(id);
-    ids.push(id);
-  }
-  return ids;
-}
-function buildRelatedSkillUpdatePlan(resolved, installedPackages = []) {
-  const installedById = new Map(
-    (Array.isArray(installedPackages) ? installedPackages : []).filter((pkg) => typeof pkg?.id === "string" && pkg.kind === "skill" && pkg.source === "rudi").map((pkg) => [pkg.id, pkg])
-  );
-  const relatedSkills = Array.isArray(resolved?.relatedSkills) ? resolved.relatedSkills : [];
-  const selected = [];
-  const notInstalled = [];
-  const seen = /* @__PURE__ */ new Set();
-  for (const relatedSkill of relatedSkills) {
-    const id = normalizeSkillId(relatedSkill?.id);
-    if (!id || seen.has(id)) continue;
-    seen.add(id);
-    const installed = installedById.get(id);
-    if (installed) {
-      selected.push(installed);
-    } else {
-      notInstalled.push(id);
-    }
-  }
-  return {
-    selected,
-    notInstalled
-  };
-}
-function formatRelatedSkillsLine(pkg, options = {}) {
-  const { label = "Related skills" } = options;
-  const operatorSkill = getOperatorSkillId(pkg);
-  const ids = getRelatedSkillIds(pkg).filter((id) => id !== operatorSkill);
-  if (ids.length === 0) return null;
-  return `${label}: ${ids.join(", ")}`;
-}
-
 // src/commands/list.js
 function pluralizeKind2(kind) {
   if (!kind) return "packages";
@@ -32138,7 +32226,7 @@ Total: ${servers.length} MCP server(s) configured`);
     return;
   }
   try {
-    let packages = await listInstalled(kind);
+    let packages = await listInventory(kind);
     const filters = normalizeSkillFilters(flags);
     const categoryFilter = flags.category;
     packages = packages.filter((pkg) => matchesSkillFilters(pkg, filters));
@@ -36777,7 +36865,6 @@ async function cmdUpdate(args, flags, dependencies = {}) {
 // src/commands/which.js
 var fs49 = __toESM(require("fs/promises"), 1);
 var path51 = __toESM(require("path"), 1);
-init_src5();
 init_src();
 init_src4();
 async function cmdWhich(args, flags) {
@@ -36788,7 +36875,7 @@ async function cmdWhich(args, flags) {
     process.exit(1);
   }
   try {
-    const packages = await listInstalled("stack");
+    const packages = await listInventory("stack");
     const stack = packages.find((p) => {
       const pId = p.id || "";
       const pName = p.name || "";
@@ -36826,6 +36913,8 @@ Installed stacks:`);
     if (relatedSkillsLine) {
       console.log(relatedSkillsLine);
     }
+    const localSkillsLine = formatLocalSkillsLine(stack);
+    if (localSkillsLine) console.log(localSkillsLine);
     console.log("");
     console.log(`Runtime:    ${runtimeInfo.runtime || "unknown"}`);
     console.log(`Path:       ${stackPath}`);
