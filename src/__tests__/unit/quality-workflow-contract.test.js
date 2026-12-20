@@ -87,7 +87,14 @@ test('npm release workflow verifies the exact version and publishes through OIDC
   assert.match(workflow, /node scripts\/agent-debt-runner\.mjs --changed-since/);
   assert.match(workflow, /pnpm audit --prod --audit-level=moderate/);
   assert.match(workflow, /npm pack --json --pack-destination/);
-  assert.match(workflow, /expectedFiles/);
+  assert.match(workflow, /runs-on: macos-15\b/);
+  assert.match(workflow, /lipo dist\/task-audit-darwin -verify_arch arm64 x86_64/);
+  const declared = JSON.parse(read('package.json')).files;
+  const allowlist = workflow.match(/const expectedFiles = (\[[\s\S]*?\]);/);
+  assert.ok(allowlist, 'release must verify a fixed file allowlist');
+  assert.deepEqual(JSON.parse(allowlist[1]), ['LICENSE', 'package.json', ...declared].sort());
+  assert.match(workflow, /packed\.name !== "@learnrudi\/cli"/);
+  assert.match(workflow, /--tag latest --registry=https:\/\/registry\.npmjs\.org/);
   assert.match(workflow, /npm publish "\$RUNNER_TEMP\/\$PACKAGE_TARBALL" --access public --ignore-scripts/);
   assert.doesNotMatch(workflow, /NODE_AUTH_TOKEN|NPM_TOKEN/);
 });
@@ -155,7 +162,9 @@ test('publishable workspace packages declare remediated dependency floors', () =
   const manifestPackage = JSON.parse(read('packages/manifest/package.json'));
 
   assert.equal(cliPackage.dependencies.ajv, '^8.18.0');
-  assert.equal(cliPackage.pnpm.overrides['fast-uri'], '3.1.8');
+  assert.equal(cliPackage.pnpm.overrides['fast-uri'], '3.1.9');
+  assert.equal(cliPackage.pnpm.overrides['node-abi>semver'], '7.8.6');
+  assert.equal(dbPackage.dependencies['isomorphic-git'], '^1.38.8');
   assert.equal(corePackage.dependencies.yaml, '^2.8.3');
   assert.equal(dbPackage.dependencies.uuid, '^11.1.1');
   assert.equal(manifestPackage.dependencies.ajv, '^8.18.0');

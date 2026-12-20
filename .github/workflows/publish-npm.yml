@@ -20,7 +20,7 @@ jobs:
   publish:
     name: publish
     if: github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
+    runs-on: macos-15
     timeout-minutes: 30
 
     steps:
@@ -28,6 +28,7 @@ jobs:
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Set up Node.js
         uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
@@ -61,7 +62,7 @@ jobs:
             import fs from "node:fs";
             const expected = process.env.EXPECTED_VERSION;
             const versions = JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP + "/npm-versions.json", "utf8"));
-            if (!/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(expected)) {
+            if (!/^\d+\.\d+\.\d+$/.test(expected)) {
               throw new Error(`Invalid release version: ${expected}`);
             }
             if (versions.includes(expected)) {
@@ -73,7 +74,10 @@ jobs:
         run: pnpm test
 
       - name: Build
-        run: pnpm build
+        run: |
+          pnpm build
+          lipo dist/task-audit-darwin -verify_arch arm64 x86_64
+          test -x dist/task-audit-darwin
 
       - name: Verify generated distribution
         run: git diff --exit-code -- dist src/packages-manifest.json
@@ -98,10 +102,15 @@ jobs:
               "dist/index.cjs",
               "dist/packages-manifest.json",
               "dist/router-mcp.js",
+              "dist/task-audit-darwin",
+              "dist/task-capsule-worker.cjs",
+              "dist/task-custody-worker.cjs",
               "package.json",
+              "scripts/verify-sqlite-teardown.mjs"
             ];
             const [packed] = JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP + "/npm-pack.json", "utf8"));
             const actualFiles = packed.files.map(({ path }) => path).sort();
+            if (packed.name !== "@learnrudi/cli") throw new Error("Unexpected package name");
             if (packed.version !== process.env.EXPECTED_VERSION) {
               throw new Error(`Packed version ${packed.version} does not match ${process.env.EXPECTED_VERSION}`);
             }
@@ -115,4 +124,4 @@ jobs:
       - name: Publish through npm trusted publishing
         env:
           PACKAGE_TARBALL: ${{ steps.pack.outputs.filename }}
-        run: npm publish "$RUNNER_TEMP/$PACKAGE_TARBALL" --access public --ignore-scripts
+        run: npm publish "$RUNNER_TEMP/$PACKAGE_TARBALL" --access public --ignore-scripts --tag latest --registry=https://registry.npmjs.org

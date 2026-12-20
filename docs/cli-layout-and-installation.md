@@ -114,6 +114,11 @@ installed stacks/skills/runtimes/tools
 The package includes the task workers, native audit helper and
 `scripts/verify-sqlite-teardown.mjs` as well as the CLI/router bundles. Its exact
 payload is defined by `package.json` and verified with `npm pack --dry-run`.
+The stable npm workflow runs on macOS, checks both arm64 and x86_64 slices
+of the executable, and compares the ten packed files with an explicit allowlist.
+It publishes that tarball to `latest` only for a matching, unpublished stable version.
+The universal build does not expand task containment beyond the qualified
+Darwin 24 x64 host. Local non-macOS builds omit the native helper.
 It does not ship the source tree, workspace `packages/db`, tests, other
 development scripts, archives, or your installed stacks, credentials, and data.
 Production dependencies are installed by npm. `better-sqlite3` remains required
