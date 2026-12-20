@@ -19448,6 +19448,12 @@ init_src();
 
 // packages/registry-client/src/index.js
 init_src();
+
+// packages/registry-client/src/stack-inventory.js
+var MAX_FILE_BYTES = 32 * 1024 * 1024;
+var MAX_STACK_BYTES = 128 * 1024 * 1024;
+
+// packages/registry-client/src/index.js
 var CACHE_TTL = 60 * 60 * 1e3;
 
 // packages/core/src/resolver.js
