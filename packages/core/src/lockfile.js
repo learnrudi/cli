@@ -7,7 +7,10 @@ import fs from 'fs';
 import path from 'path';
 import crypto from 'node:crypto';
 import { stringify as yamlStringify, parse as yamlParse } from 'yaml';
+import { isStackStateRoot } from '@learnrudi/registry-client';
 import { PATHS, parsePackageId, getLockfilePath, isPackageInstalled, getPackagePath } from '@learnrudi/env';
+
+export const CATALOG_STACK_CHECKSUM_MODE = 'catalog-stack-v1';
 
 /**
  * @typedef {Object} Lockfile
@@ -43,14 +46,17 @@ export async function writeLockfile(resolved, options = {}) {
   const installPath = options.installPath || getPackagePath(resolved.id);
   const installLayout = fs.lstatSync(installPath).isDirectory() ? 'directory' : 'file';
 
+  const catalogStack = resolved.kind === 'stack' && resolved.install?.source === 'catalog' && resolved.source?.type !== 'github';
   const lockfile = {
     id: resolved.id,
     version: resolved.version,
     name: resolved.name,
     installedAt: new Date().toISOString(),
-    checksum: await computeInstalledContentChecksum(installPath, { runtime: resolved.kind === 'runtime' }),
+    checksum: await computeInstalledContentChecksum(installPath, { runtime: resolved.kind === 'runtime', catalogStack }),
+    ...(catalogStack ? { checksumMode: CATALOG_STACK_CHECKSUM_MODE } : {}),
     ...(resolved.kind === 'runtime' ? { checksumMode: 'runtime-tree-v1' } : {}),
     installLayout,
+    ...(options.inventory ? { inventory: options.inventory } : {}),
     ...(resolved.source?.type === 'github'
       ? {
           source: {
@@ -74,6 +80,11 @@ export async function writeLockfile(resolved, options = {}) {
     lineWidth: 0 // Don't wrap lines
   });
 
+  replaceLock(lockPath, content);
+  return lockPath;
+}
+
+function replaceLock(lockPath, content) {
   // Commit metadata atomically so a partial write cannot damage the old lock.
   const pendingPath = `${lockPath}.${crypto.randomUUID()}.pending`;
   try {
@@ -86,8 +97,6 @@ export async function writeLockfile(resolved, options = {}) {
       process.emitWarning(`Could not remove pending package lock ${pendingPath}: ${error.message}`);
     }
   }
-
-  return lockPath;
 }
 
 /**
@@ -138,7 +147,7 @@ export function restoreLockfile(id, snapshot) {
     return;
   }
   fs.mkdirSync(path.dirname(lockPath), { recursive: true });
-  fs.writeFileSync(lockPath, yamlStringify(snapshot, { lineWidth: 0 }));
+  replaceLock(lockPath, Buffer.isBuffer(snapshot) ? snapshot : yamlStringify(snapshot, { lineWidth: 0 }));
 }
 
 /**
@@ -175,11 +184,13 @@ export async function verifyLockfile(id) {
     )
       ? path.join(PATHS.skills, name)
       : getPackagePath(id);
-    if (lockfile.checksumMode && (lockfile.checksumMode !== 'runtime-tree-v1' || kind !== 'runtime')) {
+    const catalogStack = lockfile.checksumMode === CATALOG_STACK_CHECKSUM_MODE && kind === 'stack';
+    if (lockfile.checksumMode && !catalogStack && (lockfile.checksumMode !== 'runtime-tree-v1' || kind !== 'runtime')) {
       return { valid: false, errors: [...errors, 'Unsupported installed package checksum mode'] };
     }
     const checksum = await computeInstalledContentChecksum(installPath, {
       runtime: lockfile.checksumMode === 'runtime-tree-v1',
+      catalogStack,
     });
     if (checksum !== lockfile.checksum) {
       errors.push('Installed package content checksum does not match lockfile');
@@ -231,15 +242,16 @@ function updateContentHash(hash, rootPath, currentPath, options) {
   }
   hash.update(`dir\0${relativePath}\0`);
   for (const entry of fs.readdirSync(currentPath).sort()) {
-    if (
-      !options.includeIgnored && (CHECKSUM_IGNORED_NAMES.has(entry) ||
-      (currentPath === rootPath && CHECKSUM_IGNORED_ROOT_NAMES.has(entry)))
-    ) continue;
+    if (options.catalogStack && entry.toLowerCase() === '.git') {
+      throw new Error('Refusing to discard unverified local changes in ' + path.join(currentPath, entry));
+    }
+    const mutable = options.catalogStack ? isStackStateRoot(entry) : CHECKSUM_IGNORED_ROOT_NAMES.has(entry);
+    if (!options.includeIgnored && (CHECKSUM_IGNORED_NAMES.has(entry) || (currentPath === rootPath && mutable))) continue;
     updateContentHash(hash, rootPath, path.join(currentPath, entry), options);
   }
 }
 
-export async function computeInstalledContentChecksum(installPath, { includeIgnored = false, runtime = false } = {}) {
+export async function computeInstalledContentChecksum(installPath, { includeIgnored = false, runtime = false, catalogStack = false } = {}) {
   if (!fs.existsSync(installPath)) {
     throw new Error(`Cannot checksum missing installed package: ${installPath}`);
   }
@@ -250,7 +262,7 @@ export async function computeInstalledContentChecksum(installPath, { includeIgno
     hash.update(`file\0.\0${executable}\0`);
     hash.update(fs.readFileSync(installPath));
   } else {
-    updateContentHash(hash, installPath, installPath, { includeIgnored: includeIgnored || runtime, runtime });
+    updateContentHash(hash, installPath, installPath, { includeIgnored: includeIgnored || runtime, runtime, catalogStack });
   }
   return hash.digest('hex');
 }

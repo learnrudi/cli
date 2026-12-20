@@ -16,11 +16,13 @@ import {
   listRegistryPackages,
   normalizeRegistryPackage,
 } from './registry-contract.js';
+import { downloadCatalogStack, hasStackInventory, readInventoryManifest } from './stack-inventory.js';
 import { downloadGitHubDirectory } from './github-source.js';
 import { describePackage, matchesSkillFilters, normalizeSkillFilters } from './skill-facets.js';
 
 export { describePackage, describeSkill, matchesSkillFilters, normalizeSkillFilters } from './skill-facets.js';
 
+export { isStackStateRoot } from './stack-inventory.js';
 export { normalizeRegistryPackage, resolveRegistryPackageForPlatform } from './registry-contract.js';
 export {
   assertGitHubDirectoryFile,
@@ -156,10 +158,10 @@ function getLocalRegistryRoots() {
     return [];
   }
 
+  if (process.env.RUDI_REGISTRY_ROOT) return [path.resolve(process.env.RUDI_REGISTRY_ROOT)];
   const cwd = process.cwd();
   const workspaceRoot = process.env.RUDI_WORKSPACE_ROOT;
   const roots = [
-    process.env.RUDI_REGISTRY_ROOT,
     workspaceRoot ? path.join(workspaceRoot, 'apps', 'registry') : null,
     ...getRegistryRootCandidates(cwd),
   ].filter(Boolean);
@@ -174,6 +176,11 @@ function getLocalRegistryRoots() {
  */
 function getLocalRegistryPaths() {
   return getLocalRegistryRoots().map((registryRoot) => path.join(registryRoot, 'index.json'));
+}
+
+function localStackRoot() {
+  const roots = getLocalRegistryRoots();
+  return roots.find(root => fs.existsSync(path.join(root, 'index.json'))) ?? roots[0];
 }
 
 function getLocalRegistrySource(registryPath) {
@@ -236,11 +243,21 @@ function copyLocalRegistrySource(sourcePath, destPath, onProgress) {
   onProgress?.({ phase: 'downloading', source: 'local', file: sourcePath });
 }
 
-function installCanonicalStackManifest(destPath, manifest = null) {
-  const canonicalManifest = manifest || JSON.parse(
-    fs.readFileSync(path.join(destPath, 'manifest.json'), 'utf-8')
-  );
-  const normalized = normalizeRegistryPackage(canonicalManifest, 'stack');
+function normalizeStackManifest(canonicalManifest, expected) {
+  if (expected && (canonicalManifest?.id !== expected.id || canonicalManifest.kind !== 'stack'
+    || (expected.version && canonicalManifest.version !== expected.version)
+    || canonicalManifest.install?.source !== 'catalog'
+    || canonicalManifest.install.path !== (expected.install?.path ?? expected.path)
+    || (canonicalManifest.path !== undefined && canonicalManifest.path !== canonicalManifest.install.path)
+    || canonicalManifest.source?.type === 'github' || hasStackInventory(canonicalManifest))) {
+    throw new Error('Registry manifest identity mismatch: ' + expected.id);
+  }
+  return normalizeRegistryPackage(canonicalManifest, 'stack');
+}
+
+function installCanonicalStackManifest(destPath, expected = null) {
+  const manifest = JSON.parse(fs.readFileSync(path.join(destPath, 'manifest.json'), 'utf-8'));
+  const normalized = normalizeStackManifest(manifest, expected);
   fs.writeFileSync(path.join(destPath, 'manifest.json'), JSON.stringify(normalized, null, 2));
   return normalized;
 }
@@ -263,7 +280,14 @@ export async function fetchIndex(options = {}) {
   const force = options.force ?? false;
   const persist = options.persist !== false;
 
-  // In development, prefer local registry if it's newer than cache
+  // Never mix an explicitly selected tree with cached or neighboring metadata.
+  if (process.env.USE_LOCAL_REGISTRY === 'true' && process.env.RUDI_REGISTRY_ROOT) {
+    const local = getLocalIndex();
+    if (!local) throw new Error('Cannot read explicit local registry index.json');
+    detectRegistrySchema(local.index);
+    if (persist) cacheIndex(local.index);
+    return local.index;
+  }
   const localResult = getLocalIndex();
   if (localResult) {
     const { index: localIndex, mtime: localMtime } = localResult;
@@ -518,6 +542,9 @@ export async function getPackage(id) {
  * @returns {Promise<Object|null>} Full manifest with install-critical fields
  */
 export async function getManifest(pkg) {
+  if (pkg && hasStackInventory(pkg)) {
+    return normalizeStackManifest(await readInventoryManifest(pkg, GITHUB_RAW_BASE, localStackRoot()), pkg);
+  }
   if (!pkg || !pkg.path) {
     return null;
   }
@@ -813,6 +840,12 @@ const GITHUB_RAW_BASE = 'https://raw.githubusercontent.com/learnrudi/registry/ma
 export async function downloadPackage(pkg, destPath, options = {}) {
   const { onProgress } = options;
 
+  if (hasStackInventory(pkg) || (pkg.kind === 'stack' && pkg.source?.type !== 'github')) {
+    const inventory = await downloadCatalogStack(pkg, destPath, GITHUB_RAW_BASE, localStackRoot(), onProgress);
+    installCanonicalStackManifest(destPath, pkg);
+    return { success: true, path: destPath, ...(inventory ? { inventory } : {}) };
+  }
+
   if (pkg.source?.type === 'github') {
     await downloadGitHubDirectory(pkg.source, pkg.source.path, destPath, { onProgress });
     if (pkg.kind === 'stack') {
@@ -873,12 +906,6 @@ export async function downloadPackage(pkg, destPath, options = {}) {
 
   if (pkg.kind === 'skill') {
     await downloadPackageDirectoryFromGitHub(registryPath, destPath, onProgress);
-    return { success: true, path: destPath };
-  }
-
-  // For stacks, download source files from GitHub raw
-  if (pkg.kind === 'stack' || registryPath.includes('/stacks/')) {
-    await downloadStackFromGitHub(registryPath, destPath, onProgress);
     return { success: true, path: destPath };
   }
 
@@ -975,204 +1002,6 @@ async function downloadPackageDirectoryFromGitHub(registryPath, destPath, onProg
   const apiUrl = `https://api.github.com/repos/learnrudi/registry/contents/${normalizedPath}`;
   fs.rmSync(destPath, { recursive: true, force: true });
   await downloadGitHubContents(apiUrl, normalizedPath, destPath, onProgress);
-}
-
-/**
- * Download a stack from GitHub raw content
- * Downloads manifest.json, package.json, and source files
- */
-async function downloadStackFromGitHub(registryPath, destPath, onProgress) {
-  const baseUrl = `${GITHUB_RAW_BASE}/${registryPath}`;
-
-  // First, list the directory contents using GitHub API to see what exists
-  const apiUrl = `https://api.github.com/repos/learnrudi/registry/contents/${registryPath}`;
-  const listResponse = await fetch(apiUrl, {
-    headers: {
-      'User-Agent': 'rudi-cli/2.0',
-      'Accept': 'application/vnd.github.v3+json'
-    }
-  });
-
-  if (!listResponse.ok) {
-    throw new Error(`Stack not found: ${registryPath}`);
-  }
-
-  const contents = await listResponse.json();
-  if (!Array.isArray(contents)) {
-    throw new Error(`Invalid stack directory: ${registryPath}`);
-  }
-
-  // Build a map of what exists in the directory
-  const existingItems = new Map();
-  for (const item of contents) {
-    existingItems.set(item.name, item);
-  }
-
-  const manifestName = 'manifest.json';
-  const manifestItem = existingItems.get(manifestName);
-  if (!manifestItem) {
-    throw new Error(`Stack missing ${manifestName}: ${registryPath}`);
-  }
-
-  const manifestResponse = await fetch(manifestItem.download_url, {
-    headers: { 'User-Agent': 'rudi-cli/2.0' }
-  });
-  if (!manifestResponse.ok) {
-    throw new Error(`Failed to download ${registryPath}/${manifestName}: HTTP ${manifestResponse.status}`);
-  }
-  const manifest = await manifestResponse.json();
-  installCanonicalStackManifest(destPath, manifest);
-  onProgress?.({ phase: 'downloading', file: manifestName });
-
-  // Download package.json if it exists
-  const pkgJsonItem = existingItems.get('package.json');
-  if (pkgJsonItem) {
-    const pkgJsonResponse = await fetch(pkgJsonItem.download_url, {
-      headers: { 'User-Agent': 'rudi-cli/2.0' }
-    });
-    if (pkgJsonResponse.ok) {
-      const pkgJson = await pkgJsonResponse.text();
-      fs.writeFileSync(path.join(destPath, 'package.json'), pkgJson);
-      onProgress?.({ phase: 'downloading', file: 'package.json' });
-    }
-  }
-
-  // Preserve root package metadata required for deterministic installs and support.
-  const additionalRootFiles = [
-    'package-lock.json',
-    'pnpm-lock.yaml',
-    'yarn.lock',
-    'bun.lock',
-    'bun.lockb',
-    'README.md',
-    'LICENSE',
-  ];
-  for (const fileName of additionalRootFiles) {
-    const item = existingItems.get(fileName);
-    if (!item || item.type !== 'file') continue;
-
-    const response = await fetch(item.download_url, {
-      headers: { 'User-Agent': 'rudi-cli/2.0' }
-    });
-    if (!response.ok) {
-      throw new Error(`Failed to download ${registryPath}/${fileName}: HTTP ${response.status}`);
-    }
-    fs.writeFileSync(path.join(destPath, fileName), await response.text());
-    onProgress?.({ phase: 'downloading', file: fileName });
-  }
-
-  // Download .env.example if it exists
-  const envExampleItem = existingItems.get('.env.example');
-  if (envExampleItem) {
-    const envResponse = await fetch(envExampleItem.download_url, {
-      headers: { 'User-Agent': 'rudi-cli/2.0' }
-    });
-    if (envResponse.ok) {
-      const envContent = await envResponse.text();
-      fs.writeFileSync(path.join(destPath, '.env.example'), envContent);
-    }
-  }
-
-  // Download tsconfig.json if it exists
-  const tsconfigItem = existingItems.get('tsconfig.json');
-  if (tsconfigItem) {
-    const tsconfigResponse = await fetch(tsconfigItem.download_url, {
-      headers: { 'User-Agent': 'rudi-cli/2.0' }
-    });
-    if (tsconfigResponse.ok) {
-      const tsconfig = await tsconfigResponse.text();
-      fs.writeFileSync(path.join(destPath, 'tsconfig.json'), tsconfig);
-    }
-  }
-
-  // Download requirements.txt if it exists (Python)
-  const requirementsItem = existingItems.get('requirements.txt');
-  if (requirementsItem) {
-    const reqResponse = await fetch(requirementsItem.download_url, {
-      headers: { 'User-Agent': 'rudi-cli/2.0' }
-    });
-    if (reqResponse.ok) {
-      const requirements = await reqResponse.text();
-      fs.writeFileSync(path.join(destPath, 'requirements.txt'), requirements);
-    }
-  }
-
-  // Download source directories - check for common patterns
-  const sourceDirs = ['src', 'dist', 'node', 'python', 'lib'];
-  for (const dirName of sourceDirs) {
-    const dirItem = existingItems.get(dirName);
-    if (dirItem && dirItem.type === 'dir') {
-      onProgress?.({ phase: 'downloading', directory: dirName });
-      await downloadDirectoryFromGitHub(
-        `${baseUrl}/${dirName}`,
-        path.join(destPath, dirName),
-        onProgress
-      );
-    }
-  }
-}
-
-/**
- * Download a directory from GitHub using the GitHub API
- * Note: This uses the GitHub Contents API to list files
- */
-async function downloadDirectoryFromGitHub(dirUrl, destDir, onProgress) {
-  // Convert raw URL to API URL
-  // From: https://raw.githubusercontent.com/learnrudi/registry/main/catalog/stacks/slack/src
-  // To: https://api.github.com/repos/learnrudi/registry/contents/catalog/stacks/slack/src
-  const apiUrl = dirUrl
-    .replace('https://raw.githubusercontent.com/', 'https://api.github.com/repos/')
-    .replace('/main/', '/contents/');
-
-  try {
-    const response = await fetch(apiUrl, {
-      headers: {
-        'User-Agent': 'rudi-cli/2.0',
-        'Accept': 'application/vnd.github.v3+json'
-      }
-    });
-
-    if (!response.ok) {
-      // Directory might not exist, that's okay
-      return;
-    }
-
-    const contents = await response.json();
-
-    if (!Array.isArray(contents)) {
-      // Single file, not a directory
-      return;
-    }
-
-    // Create destination directory
-    if (!fs.existsSync(destDir)) {
-      fs.mkdirSync(destDir, { recursive: true });
-    }
-
-    for (const item of contents) {
-      if (item.type === 'file') {
-        // Download file
-        const fileResponse = await fetch(item.download_url, {
-          headers: { 'User-Agent': 'rudi-cli/2.0' }
-        });
-        if (fileResponse.ok) {
-          const content = await fileResponse.text();
-          fs.writeFileSync(path.join(destDir, item.name), content);
-          onProgress?.({ phase: 'downloading', file: item.name });
-        }
-      } else if (item.type === 'dir') {
-        // Recursively download subdirectory
-        await downloadDirectoryFromGitHub(
-          item.url.replace('https://api.github.com/repos/', 'https://raw.githubusercontent.com/').replace('/contents/', '/main/'),
-          path.join(destDir, item.name),
-          onProgress
-        );
-      }
-    }
-  } catch (error) {
-    // Directory download failed, might not exist
-    console.error(`Warning: Could not download ${dirUrl}: ${error.message}`);
-  }
 }
 
 /**

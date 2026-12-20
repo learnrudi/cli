@@ -15,6 +15,7 @@ import {
   PATHS,
   discoverSkillPackages,
   getPackagePath,
+  getLockfilePath,
   ensureDirectories,
   parsePackageId,
   getNodeRuntimeRoot,
@@ -22,6 +23,7 @@ import {
 } from '@learnrudi/env';
 import {
   downloadRuntime,
+  isStackStateRoot,
   downloadPackage,
   downloadResolvedPackage,
   downloadTool,
@@ -30,10 +32,17 @@ import {
   getAvailableRegistryIndex,
 } from '@learnrudi/registry-client';
 import { resolvePackage, getInstallOrder } from './resolver.js';
-import { readLockfile, restoreLockfile, writeLockfile } from './lockfile.js';
+import {
+  CATALOG_STACK_CHECKSUM_MODE,
+  computeInstalledContentChecksum,
+  readLockfile,
+  restoreLockfile,
+  writeLockfile,
+} from './lockfile.js';
 import { createShimsForTool, removeShims } from './shims.js';
 import { getNpmNodeRuntimeId, resolveNpmRuntimeBin } from './npm-runtime.js';
 import { installRegistrySkill } from './skill-install.js';
+import { buildStackEntry, validateStackEntryPoint } from './stack-build.js';
 
 const SINGLE_FILE_KINDS = new Set(['skill', 'prompt', 'workflow']);
 const WORKFLOW_EXTENSIONS = ['.yaml', '.yml', '.json'];
@@ -483,31 +492,6 @@ async function installSystemBinaryPackage(pkg, installPath, pkgName, options = {
   return { success: true, id: pkg.id, path: installPath };
 }
 
-function getMutableStatePaths(pkg, options = {}) {
-  const configured = Array.isArray(options.preserveStatePaths)
-    ? options.preserveStatePaths
-    : (
-        Array.isArray(pkg?.statePaths) ? pkg.statePaths
-          : Array.isArray(pkg?.preserveStatePaths) ? pkg.preserveStatePaths
-            : Array.isArray(pkg?.mutableStatePaths) ? pkg.mutableStatePaths
-              : null
-      );
-
-  return normalizePreservedStatePaths(
-    configured || (pkg?.kind === 'stack' ? DEFAULT_STACK_STATE_PATHS : [])
-  );
-}
-
-function getPreservedStatePaths(pkg, options = {}) {
-  if (options.preserveState === false) return [];
-  return getMutableStatePaths(pkg, options);
-}
-
-function getMigratedStatePaths(pkg, options = {}) {
-  if (options.preserveState !== false || options.migrateState === false) return [];
-  return getMutableStatePaths(pkg, options);
-}
-
 function getPackageStateRoot(pkg) {
   if (pkg?.kind !== 'stack') return null;
   const [kind, name] = parsePackageId(pkg.id);
@@ -521,57 +505,118 @@ function makeStateBackupRoot(installPath) {
   return path.join(parent, `.${base}.state-backup-${process.pid}-${Date.now()}`);
 }
 
-function assertStateDestinationOutsideInstall(installPath, stateRoot) {
-  const installRoot = path.resolve(installPath);
-  const targetRoot = path.resolve(stateRoot);
-  if (targetRoot === installRoot || targetRoot.startsWith(`${installRoot}${path.sep}`)) {
-    throw new Error(`State root must be outside install path: ${stateRoot}`);
+function findStackPathSymlink(target) {
+  const relative = path.relative(PATHS.home, target);
+  if (!relative || relative.startsWith('..') || path.isAbsolute(relative)) {
+    throw new Error('Stack path escapes RUDI home');
   }
+  let current = PATHS.home;
+  for (const part of relative.split(path.sep)) {
+    current = path.join(current, part);
+    if (fs.lstatSync(current, { throwIfNoEntry: false })?.isSymbolicLink()) return current;
+  }
+  return null;
 }
 
-function ensureNoMigrationConflicts(sourcePath, destPath) {
-  if (!fs.existsSync(destPath)) return;
+function assertManagedStackPath(target) {
+  const link = findStackPathSymlink(target);
+  if (link) throw new Error('Refusing symlinked stack path: ' + link);
+}
 
-  const sourceStat = fs.lstatSync(sourcePath);
-  const destStat = fs.lstatSync(destPath);
-  if (sourceStat.isDirectory() && destStat.isDirectory()) {
-    for (const entry of fs.readdirSync(sourcePath)) {
-      ensureNoMigrationConflicts(path.join(sourcePath, entry), path.join(destPath, entry));
+// The incoming stack can edit or delete migrated files during discovery.
+// Keep the originals in the backup and track only entries created by this install.
+function recordStateCopy(target, created) {
+  const { dev, ino, birthtimeMs } = fs.lstatSync(target);
+  created.push({ target, dev, ino, birthtimeMs });
+}
+
+function ensureStateDirectory(target, created) {
+  const existing = fs.lstatSync(target, { throwIfNoEntry: false });
+  if (existing?.isDirectory()) return;
+  if (existing) throw new Error('Cannot migrate install-local state because destination already exists: ' + target);
+  ensureStateDirectory(path.dirname(target), created);
+  fs.mkdirSync(target, { mode: 0o700 });
+  recordStateCopy(target, created);
+}
+
+function copyMigratedState(source, target, created) {
+  const stat = fs.lstatSync(source);
+  if (stat.isDirectory()) {
+    ensureStateDirectory(target, created);
+    for (const name of fs.readdirSync(source)) {
+      copyMigratedState(path.join(source, name), path.join(target, name), created);
     }
     return;
   }
-
-  throw new Error(`Cannot migrate install-local state because destination already exists: ${destPath}`);
+  if (!stat.isFile()) throw new Error('Unsafe stack state: ' + source);
+  if (fs.lstatSync(target, { throwIfNoEntry: false })) {
+    throw new Error('Cannot migrate install-local state because destination already exists: ' + target);
+  }
+  ensureStateDirectory(path.dirname(target), created);
+  fs.copyFileSync(source, target, fs.constants.COPYFILE_EXCL | fs.constants.COPYFILE_FICLONE);
+  recordStateCopy(target, created);
 }
 
-function renameOrCopyPath(sourcePath, destPath) {
-  fs.mkdirSync(path.dirname(destPath), { recursive: true });
-  try {
-    fs.renameSync(sourcePath, destPath);
-  } catch (error) {
-    if (error.code !== 'EXDEV') throw error;
-    fs.cpSync(sourcePath, destPath, { recursive: true, errorOnExist: true, force: false });
-    fs.rmSync(sourcePath, { recursive: true, force: true });
+async function prepareStackState(transaction) {
+  const { resolved, stateOptions, backupPath, installPath } = transaction;
+  if (!stateOptions) return;
+  const conflict = fs.readdirSync(installPath).find(name => isStackStateRoot(name.toLowerCase()));
+  if (conflict) throw new Error('Package supplied reserved stack state: ' + conflict);
+  if (!backupPath) return;
+  // Never infer ownership of old files from the *new* package. Verify
+  // the old installed code (including generated entrypoints) before disposal.
+  assertManagedStackPath(getLockfilePath(resolved.id));
+  const previous = readLockfile(resolved.id);
+  if (previous && Object.hasOwn(previous, 'checksumMode') && previous.checksumMode !== CATALOG_STACK_CHECKSUM_MODE) {
+    throw new Error('Unsupported stack checksum mode. Preserve and review ' + installPath);
+  }
+  const checksum = await computeInstalledContentChecksum(backupPath, { catalogStack: true });
+  if (previous?.id !== resolved.id || previous.checksum !== checksum) {
+    const legacy = previous?.id === resolved.id && previous.checksumMode === undefined
+      ? ' A legacy lock may predate the build. Preserve the original tree and review generated files.'
+      : '';
+    throw new Error('Refusing to replace stack with unverified local changes.' + legacy + ' Back up and reconcile ' + installPath);
+  }
+  const requested = stateOptions.preserveStatePaths || DEFAULT_STACK_STATE_PATHS;
+  const migrate = !stateOptions.preserveState && stateOptions.migrateState !== false;
+  transaction.stateCopies = [];
+  for (const relative of fs.readdirSync(backupPath).filter(isStackStateRoot)) {
+    const source = path.join(backupPath, relative);
+    const toState = migrate && requested.includes(relative);
+    const target = path.join(toState ? getPackageStateRoot(resolved) : installPath, relative);
+    assertManagedStackPath(source);
+    assertManagedStackPath(target);
+    if (toState) {
+      copyMigratedState(source, target, transaction.stateCopies);
+      continue;
+    }
+    // Keep originals out of reach of activation. A failed server can write
+    // to the new copy without changing the tree we roll back to.
+    fs.cpSync(source, target, {
+      recursive: true, force: false, errorOnExist: true,
+      filter(file) {
+        const stat = fs.lstatSync(file);
+        if (!stat.isFile() && !stat.isDirectory()) throw new Error('Unsafe stack state: ' + file);
+        return true;
+      },
+    });
   }
 }
 
-function movePathWithoutOverwrite(sourcePath, destPath) {
-  if (!fs.existsSync(destPath)) {
-    renameOrCopyPath(sourcePath, destPath);
-    return;
+function removeStateCopies(created) {
+  // Reverse creation order so only directories left empty by our cleanup
+  // disappear. Never remove an unrelated replacement or follow a link.
+  for (const { target, dev, ino, birthtimeMs } of created.toReversed()) {
+    if (findStackPathSymlink(target)) continue;
+    const current = fs.lstatSync(target, { throwIfNoEntry: false });
+    if (!current || current.dev !== dev || current.ino !== ino || current.birthtimeMs !== birthtimeMs) continue;
+    try {
+      if (current.isDirectory()) fs.rmdirSync(target);
+      else fs.unlinkSync(target);
+    } catch (error) {
+      if (error.code !== 'ENOENT' && error.code !== 'ENOTEMPTY') throw error;
+    }
   }
-
-  const sourceStat = fs.lstatSync(sourcePath);
-  const destStat = fs.lstatSync(destPath);
-  if (!sourceStat.isDirectory() || !destStat.isDirectory()) {
-    throw new Error(`Cannot migrate install-local state because destination already exists: ${destPath}`);
-  }
-
-  fs.mkdirSync(destPath, { recursive: true });
-  for (const entry of fs.readdirSync(sourcePath)) {
-    movePathWithoutOverwrite(path.join(sourcePath, entry), path.join(destPath, entry));
-  }
-  fs.rmdirSync(sourcePath);
 }
 
 function restorePreservedState(backups) {
@@ -626,32 +671,6 @@ export async function withPreservedInstallState(installPath, relativePaths, oper
   restorePreservedState(backups);
   try { fs.rmSync(backupRoot, { recursive: true, force: true }); } catch {}
   return result;
-}
-
-async function withMigratedInstallState(installPath, stateRoot, relativePaths, operation, options = {}) {
-  const pathsToMigrate = normalizePreservedStatePaths(relativePaths);
-  if (!stateRoot || pathsToMigrate.length === 0) {
-    return operation();
-  }
-
-  assertStateDestinationOutsideInstall(installPath, stateRoot);
-  const migrations = [];
-
-  for (const relativePath of pathsToMigrate) {
-    const sourcePath = path.join(installPath, relativePath);
-    if (!fs.existsSync(sourcePath)) continue;
-
-    const destPath = path.join(stateRoot, relativePath);
-    ensureNoMigrationConflicts(sourcePath, destPath);
-    migrations.push({ sourcePath, destPath, relativePath });
-  }
-
-  for (const migration of migrations) {
-    movePathWithoutOverwrite(migration.sourcePath, migration.destPath);
-    options.onProgress?.({ phase: 'migrated-state', package: options.packageId, path: migration.relativePath });
-  }
-
-  return operation();
 }
 
 function getNpmModulesRoot(installRoot, scope = 'local') {
@@ -775,7 +794,7 @@ async function withRuntimeInstallLock(pkg, install) {
  * @param {string[]} [options.preserveStatePaths] - Relative install paths to preserve
  * @param {boolean} [options.withShims] - Create/update shims in ~/.rudi/bins
  * @param {Object} [options.resolvedPackage] - Already-resolved package metadata
- * @param {boolean} [options.deferFinalize] - Keep a GitHub replacement reversible for caller validation
+ * @param {boolean} [options.deferFinalize] - Keep a staged replacement reversible for caller validation
  * @param {Function} [options.onProgress] - Progress callback
  * @returns {Promise<InstallResult>}
  */
@@ -847,9 +866,6 @@ export async function installPackage(id, options = {}) {
 
   // Install each package in order
   const results = [];
-  const previousLockfile = resolved.source?.type === 'github'
-    ? readLockfile(resolved.id)
-    : null;
   for (const pkg of toInstall) {
     onProgress?.({ phase: 'installing', package: pkg.id, total: toInstall.length, current: results.length + 1 });
 
@@ -861,44 +877,35 @@ export async function installPackage(id, options = {}) {
         preserveState,
         migrateState,
         preserveStatePaths,
-        deferFinalize: pkg.id === resolved.id && pkg.source?.type === 'github',
+        prepareStackEntry: pkg.id !== resolved.id || (!deferFinalize && Boolean(pkg.inventory)),
         onProgress
       }));
+      if (result.transaction && (pkg.id !== resolved.id || !deferFinalize)) {
+        try {
+          await finalizeDeferredInstall(result.transaction, { onProgress });
+        } catch (error) {
+          try {
+            await rollbackDeferredInstall(result.transaction);
+          } catch (rollbackError) {
+            throw new Error(`${error.message}; rollback also failed: ${rollbackError.message}`);
+          }
+          throw error;
+        }
+      }
       results.push(result);
     } catch (error) {
       return {
         success: false,
         id: pkg.id,
+        ...(error.installUnchanged ? { installUnchanged: true } : {}),
         error: error.message
       };
     }
   }
 
   const mainResult = results.find((result) => result.id === resolved.id);
-  const transaction = mainResult?.transaction
-    ? {
-        ...mainResult.transaction,
-        resolved,
-        previousLockfile,
-      }
-    : null;
-
-  if (transaction && !deferFinalize) {
-    try {
-      await finalizeDeferredInstall(transaction, { onProgress });
-    } catch (error) {
-      try {
-        await rollbackDeferredInstall(transaction);
-      } catch (rollbackError) {
-        return {
-          success: false,
-          id: resolved.id,
-          error: `${error.message}; rollback also failed: ${rollbackError.message}`,
-        };
-      }
-      return { success: false, id: resolved.id, error: error.message };
-    }
-  } else if (!transaction && !mainResult?.lockfileWritten && !mainResult?.skipped) {
+  const transaction = mainResult?.transaction;
+  if (!transaction && !mainResult?.lockfileWritten && !mainResult?.skipped) {
     onProgress?.({ phase: 'lockfile', package: resolved.id });
     await writeLockfile(resolved, {
       installPath: getInstallPathForPackage(resolved),
@@ -924,8 +931,16 @@ export async function prepareDeferredInstall(transaction, options = {}) {
   if (!transaction?.resolved || !transaction.installPath) {
     throw new Error('Invalid deferred install transaction');
   }
+  await prepareStackState(transaction);
   options.onProgress?.({ phase: 'lockfile', package: transaction.id });
-  await writeLockfile(transaction.resolved, { installPath: transaction.installPath });
+  const lockPath = getLockfilePath(transaction.id);
+  if (transaction.stateOptions) assertManagedStackPath(lockPath);
+  transaction.previousLockfile = fs.existsSync(lockPath) ? fs.readFileSync(lockPath) : null;
+  await writeLockfile(transaction.resolved, {
+    installPath: transaction.installPath,
+    inventory: transaction.inventory,
+  });
+  transaction.lockfileUnchanged = false;
   return { success: true, id: transaction.id, path: transaction.installPath };
 }
 
@@ -934,9 +949,10 @@ export function commitDeferredInstall(transaction) {
     throw new Error('Invalid deferred install transaction');
   }
   let cleanupError = null;
-  if (transaction.backupPath) {
+  const cleanupPath = transaction.transactionRoot || transaction.backupPath;
+  if (cleanupPath) {
     try {
-      fs.rmSync(transaction.backupPath, { recursive: true, force: true });
+      fs.rmSync(cleanupPath, { recursive: true, force: true });
     } catch (error) {
       cleanupError = error.message;
     }
@@ -967,6 +983,8 @@ export async function rollbackDeferredInstall(transaction) {
   if (!transaction.lockfileUnchanged) {
     restoreLockfile(transaction.id, transaction.previousLockfile);
   }
+  if (transaction.stateCopies) removeStateCopies(transaction.stateCopies);
+  if (transaction.transactionRoot) fs.rmSync(transaction.transactionRoot, { recursive: true, force: true });
   return { success: true, id: transaction.id, path: transaction.installPath };
 }
 
@@ -1072,7 +1090,6 @@ async function installSinglePackage(pkg, options = {}) {
     preserveState = false,
     migrateState = true,
     preserveStatePaths,
-    deferFinalize = false,
     onProgress,
   } = options;
   const installPath = getInstallPathForPackage(pkg);
@@ -1435,7 +1452,7 @@ async function installSinglePackage(pkg, options = {}) {
 
   // Handle binary runtime stacks — download platform binary directly
   if (
-    pkg.source?.type !== 'github' &&
+    pkg.source?.type !== 'github' && !pkg.inventory &&
     pkg.runtime === 'binary' &&
     pkg.binary?.platforms
   ) {
@@ -1458,122 +1475,88 @@ async function installSinglePackage(pkg, options = {}) {
     }
   }
 
-  if (pkg.source?.type === 'github') {
+  const external = pkg.source?.type === 'github';
+  if (external || (pkg.kind === 'stack' && pkg.path)) {
+    if (!external) assertManagedStackPath(installPath);
     const parent = path.dirname(installPath);
-    const base = path.basename(installPath).replace(/[^a-zA-Z0-9_.-]/g, '_');
-    const stagingPath = path.join(parent, `.${base}.github-stage-${process.pid}-${Date.now()}`);
-    const backupPath = path.join(parent, `.${base}.github-backup-${process.pid}-${Date.now()}`);
+    const base = path.basename(installPath);
     fs.mkdirSync(parent, { recursive: true });
-
+    const transactionRoot = path.join(parent, '.' + base + '.install-lock');
+    try {
+      fs.mkdirSync(transactionRoot, { mode: 0o700 });
+    } catch (error) {
+      if (error.code !== 'EEXIST') throw error;
+      const busy = new Error('Installation already in progress or awaiting recovery: ' + transactionRoot);
+      busy.installUnchanged = true;
+      throw busy;
+    }
+    const stagingPath = path.join(transactionRoot, 'next');
+    const backupPath = path.join(transactionRoot, 'previous');
     let previousInstallExisted = false;
     let installedStaging = false;
     try {
-      await downloadPackage(pkg, stagingPath, { onProgress });
+      const download = await downloadPackage(pkg, stagingPath, { onProgress });
       if (pkg.kind === 'stack') {
         await installStackDependencies(stagingPath, onProgress, {
-          allowScripts,
+          allowScripts: external ? allowScripts : true,
           failClosed: true,
         });
+        // Skill installs never pass through the direct stack command. Finish
+        // their dependencies while the old install is still in place.
+        if (!external && options.prepareStackEntry) {
+          const manifest = JSON.parse(fs.readFileSync(path.join(stagingPath, 'manifest.json'), 'utf8'));
+          await buildStackEntry(stagingPath, manifest, {
+            npmCommand: await findNpmExecutable(),
+            runBuildCommand: (command, args, opts) => runCommandPlan({ command, args }, {
+              ...opts, env: buildNodeToolEnv(command),
+            }),
+          });
+          const validation = validateStackEntryPoint(stagingPath, manifest);
+          if (!validation.valid) throw new Error('Stack validation failed: ' + validation.error);
+        }
       }
 
       previousInstallExisted = fs.existsSync(installPath);
       if (previousInstallExisted) fs.renameSync(installPath, backupPath);
-      try {
-        fs.renameSync(stagingPath, installPath);
-        installedStaging = true;
-      } catch (error) {
-        if (fs.existsSync(backupPath)) fs.renameSync(backupPath, installPath);
-        throw error;
-      }
-      if (!deferFinalize) {
-        fs.rmSync(backupPath, { recursive: true, force: true });
-      }
+      fs.renameSync(stagingPath, installPath);
+      installedStaging = true;
       onProgress?.({ phase: 'installed', package: pkg.id });
       return {
         success: true,
         id: pkg.id,
         path: installPath,
-        ...(deferFinalize
-          ? {
-              transaction: {
-                id: pkg.id,
-                installPath,
-                backupPath: previousInstallExisted ? backupPath : null,
-                previousInstallExisted,
-              },
-            }
-          : {}),
+        transaction: {
+          id: pkg.id,
+          resolved: pkg,
+          installPath,
+          backupPath: previousInstallExisted ? backupPath : null,
+          transactionRoot,
+          inventory: download.inventory,
+          lockfileUnchanged: true,
+          stateOptions: external ? null : { preserveState, migrateState, preserveStatePaths },
+          previousInstallExisted,
+        },
       };
     } catch (error) {
-      fs.rmSync(stagingPath, { recursive: true, force: true });
       if (installedStaging) {
         fs.rmSync(installPath, { recursive: true, force: true });
       }
       if (previousInstallExisted && fs.existsSync(backupPath)) {
         fs.renameSync(backupPath, installPath);
       }
-      throw new Error(`Failed to install pinned GitHub package ${pkg.id}: ${error.message}`);
+      fs.rmSync(transactionRoot, { recursive: true, force: true });
+      const failure = new Error(`Failed to install ${external ? 'pinned GitHub package ' : ''}${pkg.id}: ${error.message}`, { cause: error });
+      // The stage never replaced the destination or the swap was reversed.
+      failure.installUnchanged = true;
+      throw failure;
     }
   }
 
-  // Handle registry/local package source downloads
-  if (pkg.path) {
-    onProgress?.({ phase: 'downloading', package: pkg.id });
-    const installFromRegistry = async () => {
-      await downloadPackage(pkg, installPath, { onProgress });
-
-      // Single-file packages do not need manifest.json or dependency install here.
-      if (!SINGLE_FILE_KINDS.has(pkg.kind)) {
-        // Only write manifest.json if one wasn't downloaded from registry
-        const manifestPath = path.join(installPath, 'manifest.json');
-        if (!fs.existsSync(manifestPath)) {
-          // Write minimal manifest as fallback
-          fs.writeFileSync(
-            manifestPath,
-            JSON.stringify({
-              id: pkg.id,
-              kind: pkg.kind,
-              name: pkg.name,
-              version: pkg.version,
-              description: pkg.description,
-              runtime: pkg.runtime,
-              entry: pkg.entry || 'create_pdf.py',  // default entry point
-              requires: pkg.requires,
-              installedAt: new Date().toISOString(),
-              source: 'registry'
-            }, null, 2)
-          );
-        }
-
-        // Install dependencies for stacks with node or python runtime
-        if (pkg.kind === 'stack') {
-          onProgress?.({ phase: 'installing-deps', package: pkg.id });
-          await installStackDependencies(installPath, onProgress);
-        }
-      }
-
-      onProgress?.({ phase: 'installed', package: pkg.id });
-      return { success: true, id: pkg.id, path: installPath };
-    };
-
-    try {
-      const migrateAndInstall = () => withMigratedInstallState(
-        installPath,
-        getPackageStateRoot(pkg),
-        getMigratedStatePaths(pkg, { preserveState, migrateState, preserveStatePaths }),
-        installFromRegistry,
-        { packageId: pkg.id, onProgress }
-      );
-
-      return await withPreservedInstallState(
-        installPath,
-        getPreservedStatePaths(pkg, { preserveState, preserveStatePaths }),
-        migrateAndInstall,
-        { packageId: pkg.id, onProgress }
-      );
-    } catch (error) {
-      throw new Error(`Failed to install ${pkg.id}: ${error.message}`);
-    }
+  // Remaining registry sources are single-file packages.
+  if (pkg.path && SINGLE_FILE_KINDS.has(pkg.kind)) {
+    await downloadPackage(pkg, installPath, { onProgress });
+    onProgress?.({ phase: 'installed', package: pkg.id });
+    return { success: true, id: pkg.id, path: installPath };
   }
 
   const label = pkg.kind.charAt(0).toUpperCase() + pkg.kind.slice(1);

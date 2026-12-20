@@ -12,9 +12,16 @@
 import * as fs from 'fs/promises';
 import * as fsSync from 'fs';
 import * as path from 'path';
+import { isDeepStrictEqual } from 'node:util';
 import {
   fetchIndex,
   installPackage,
+  getStackRuntime,
+  getStackCommand,
+  getNodeProjectInfo,
+  buildStackEntry,
+  validateExternalStackCommand,
+  validateStackEntryPoint,
   resolvePackage,
   checkAllDependencies,
   formatDependencyResults,
@@ -27,6 +34,8 @@ import {
   commitDeferredInstall,
   rollbackDeferredInstall,
   readRudiConfig,
+  readToolIndex,
+  writeToolIndex,
   updateRudiConfig,
   listInstalled,
 } from '@learnrudi/core';
@@ -140,42 +149,7 @@ function getBundledBinary(runtime, binary) {
   return binary;
 }
 
-export function getStackRuntime(manifest) {
-  return manifest?.runtime || manifest?.mcp?.runtime || 'node';
-}
-
-export function getStackCommand(manifest) {
-  let command = manifest?.command;
-
-  if (!command || command.length === 0) {
-    if (manifest?.mcp?.command) {
-      const mcpCmd = manifest.mcp.command;
-      const mcpArgs = manifest.mcp.args || [];
-      command = [mcpCmd, ...mcpArgs];
-    }
-  }
-
-  return command;
-}
-
-function getNodeProjectInfo(stackPath) {
-  const candidates = [stackPath, path.join(stackPath, 'node')];
-
-  for (const root of candidates) {
-    const packageJsonPath = path.join(root, 'package.json');
-    if (!fsSync.existsSync(packageJsonPath)) continue;
-
-    try {
-      const content = fsSync.readFileSync(packageJsonPath, 'utf-8');
-      const packageJson = JSON.parse(content);
-      return { root, packageJsonPath, packageJson };
-    } catch (error) {
-      return { root, packageJsonPath, error: error.message };
-    }
-  }
-
-  return null;
-}
+export { getStackRuntime, getStackCommand, validateExternalStackCommand, validateStackEntryPoint };
 
 /**
  * Install dependencies for a stack based on its runtime
@@ -654,188 +628,13 @@ function reportRelatedSkillWrapperSync(wrapperSync) {
   }
 }
 
-/**
- * Find a stack entry point from its command
- * @returns {{ entryArg: string|null, entryPath: string|null, error?: string }}
- */
-function getStackEntryPoint(stackPath, manifest) {
-  const command = getStackCommand(manifest);
-  if (!command || command.length === 0) {
-    return { entryArg: null, entryPath: null, error: 'No command defined in manifest' };
-  }
-
-  // Skip these - they're runtime commands or npx runners, not files
-  const skipCommands = [
-    'node', 'python', 'python3', 'npx', 'deno', 'bun',
-    'tsx', 'ts-node', 'tsm', 'esno', 'esbuild-register', // TypeScript runners
-    '-y', '--yes', // npx flags
-  ];
-
-  // Find file entry points (paths with extensions or containing /)
-  const fileExtensions = ['.js', '.ts', '.mjs', '.cjs', '.py', '.mts', '.cts'];
-
-  for (const arg of command) {
-    if (skipCommands.includes(arg)) continue;
-    if (arg.startsWith('-')) continue; // skip flags
-
-    // Check if this looks like a file path (has extension or contains /)
-    const looksLikeFile = fileExtensions.some(ext => arg.endsWith(ext)) || arg.includes('/');
-    if (!looksLikeFile) continue;
-
-    // This should be the entry point file
-    const resolved = resolveContainedStackPath(stackPath, arg);
-    if (resolved.error) return { entryArg: arg, entryPath: null, error: resolved.error };
-    return { entryArg: arg, entryPath: resolved.path };
-  }
-
-  return { entryArg: null, entryPath: null }; // No file args found, assume command is valid
-}
-
-function resolveContainedStackPath(stackPath, value) {
-  if (
-    typeof value !== 'string' ||
-    !value ||
-    value.includes('\0') ||
-    path.isAbsolute(value)
-  ) {
-    return { error: `Stack command path must be relative to the installed package: ${value}` };
-  }
-  const root = path.resolve(stackPath);
-  const candidate = path.resolve(root, value);
-  if (candidate === root || !candidate.startsWith(`${root}${path.sep}`)) {
-    return { error: `Stack command path escapes the installed package: ${value}` };
-  }
-  return { path: candidate };
-}
-
-export function validateExternalStackCommand(stackPath, manifest) {
-  const entryPoint = getStackEntryPoint(stackPath, manifest);
-  if (entryPoint.error) return { valid: false, error: entryPoint.error };
-  if (!entryPoint.entryPath) {
-    return {
-      valid: false,
-      error: 'External stack command must reference an entry file inside the pinned package',
-    };
-  }
-  const relativeEntry = path.relative(path.resolve(stackPath), entryPoint.entryPath);
-  const rootSegment = relativeEntry.split(path.sep)[0];
-  if (rootSegment === 'runs' || rootSegment === 'outputs') {
-    return {
-      valid: false,
-      error: `External stack command cannot use mutable install state as its entry point: ${entryPoint.entryArg}`,
-    };
-  }
-  return { valid: true, entryPath: entryPoint.entryPath };
-}
-
-/**
- * Validate that a stack's entry point exists
- * @returns {{ valid: boolean, error?: string }}
- */
-export function validateStackEntryPoint(stackPath, manifest) {
-  const runtime = getStackRuntime(manifest);
-
-  // Binary stacks: validate binary exists and is executable
-  if (runtime === 'binary') {
-    const command = getStackCommand(manifest);
-    if (!command || command.length === 0) {
-      return { valid: false, error: 'Binary stack has no command' };
-    }
-    const binName = command[0].replace(/^\.\//, '');
-    const resolved = resolveContainedStackPath(stackPath, binName);
-    if (resolved.error) return { valid: false, error: resolved.error };
-    const binaryPath = resolved.path;
-    if (!fsSync.existsSync(binaryPath)) {
-      return { valid: false, error: `Binary not found: ${command[0]}` };
-    }
-    if (process.platform !== 'win32') {
-      const stats = fsSync.statSync(binaryPath);
-      if ((stats.mode & 0o111) === 0) {
-        return { valid: false, error: `Binary not executable: ${command[0]}` };
-      }
-    }
-    return { valid: true };
-  }
-
-  const entryPoint = getStackEntryPoint(stackPath, manifest);
-
-  if (entryPoint.error) {
-    return { valid: false, error: entryPoint.error };
-  }
-
-  if (!entryPoint.entryPath) {
-    return { valid: true };
-  }
-
-  if (!fsSync.existsSync(entryPoint.entryPath)) {
-    return { valid: false, error: `Entry point not found: ${entryPoint.entryArg}` };
-  }
-
-  return { valid: true };
-}
-
-export async function buildStackIfNeeded(stackPath, manifest, options = {}) {
-  const {
-    allowScripts = true,
-    force = false,
-    nodeProject,
-    npmCommand,
-    runBuildCommand = runCommand,
-    verbose = false,
-  } = options;
-  const runtime = getStackRuntime(manifest);
-
-  if (runtime !== 'node') {
-    return { built: false, reason: 'Non-node runtime' };
-  }
-
-  const entryPoint = getStackEntryPoint(stackPath, manifest);
-  if (entryPoint.error) {
-    return { built: false, reason: entryPoint.error };
-  }
-
-  if (
-    !entryPoint.entryPath ||
-    (fsSync.existsSync(entryPoint.entryPath) && !force)
-  ) {
-    return { built: false, reason: 'Entry point already present' };
-  }
-
-  const project = nodeProject || getNodeProjectInfo(stackPath);
-  if (!project) {
-    return { built: false, reason: 'No package.json' };
-  }
-
-  if (project.error) {
-    throw new Error(`Failed to read package.json: ${project.error}`);
-  }
-
-  if (!project.packageJson?.scripts?.build) {
-    return { built: false, reason: 'No build script' };
-  }
-
-  if (!allowScripts) {
-    throw new Error(
-      'External stack build scripts are disabled by default; review the pinned source and rerun with --allow-scripts'
-    );
-  }
-
-  const npmCmd = npmCommand || getBundledBinary('node', 'npm');
-  console.log(`  Building stack...`);
-
-  try {
-    runBuildCommand(npmCmd, ['run', 'build'], {
-      cwd: project.root,
-      stdio: verbose ? 'inherit' : 'pipe',
-    });
-  } catch (buildError) {
-    const stderr = buildError.stderr?.toString() || '';
-    const stdout = buildError.stdout?.toString() || '';
-    const output = stderr || stdout || buildError.message;
-    throw new Error(`Build failed:\n${output}`);
-  }
-
-  return { built: true };
+export function buildStackIfNeeded(stackPath, manifest, options = {}) {
+  return buildStackEntry(stackPath, manifest, {
+    npmCommand: getBundledBinary('node', 'npm'),
+    runBuildCommand: runCommand,
+    onBuild: () => console.log('  Building stack...'),
+    ...options,
+  });
 }
 
 /**
@@ -908,7 +707,7 @@ async function cleanupFailedStackInstall(stackId, stackPath, removeConfig) {
   }
 }
 
-function snapshotStackRegistration(stackId, manifest) {
+export function snapshotStackRegistration(stackId, manifest) {
   const config = readRudiConfig();
   const stacks = config?.stacks || {};
   const secrets = config?.secrets || {};
@@ -920,6 +719,7 @@ function snapshotStackRegistration(stackId, manifest) {
   return {
     stackId,
     hasStack,
+    tools: readToolIndex()?.byStack?.[stackId],
     stack: hasStack ? structuredClone(stacks[stackId]) : null,
     secrets: secretNames.map((name) => ({
       name,
@@ -931,8 +731,7 @@ function snapshotStackRegistration(stackId, manifest) {
   };
 }
 
-function restoreStackRegistration(snapshot) {
-  if (!snapshot) return;
+function restoreStackConfig(snapshot) {
   updateRudiConfig((config) => {
     if (snapshot.hasStack) config.stacks[snapshot.stackId] = snapshot.stack;
     else delete config.stacks[snapshot.stackId];
@@ -942,6 +741,32 @@ function restoreStackRegistration(snapshot) {
       else delete config.secrets[secret.name];
     }
   });
+}
+
+function restoreStackTools(snapshot) {
+  const index = readToolIndex();
+  if (isDeepStrictEqual(index?.byStack?.[snapshot.stackId], snapshot.tools)) return;
+  if (!index?.byStack) throw new Error('Cannot restore tools without a readable tool index');
+  if (snapshot.tools) index.byStack[snapshot.stackId] = snapshot.tools;
+  else delete index.byStack[snapshot.stackId];
+  writeToolIndex(index);
+}
+
+// A persistent error on one store must not prevent restoring the others.
+export async function rollbackStackInstall(snapshot, restorePackages) {
+  const actions = [['packages', restorePackages]];
+  if (snapshot) {
+    actions.push(['registration', () => restoreStackConfig(snapshot)], ['tools', () => restoreStackTools(snapshot)]);
+  }
+  const errors = [];
+  for (const [name, restore] of actions) {
+    try {
+      await restore();
+    } catch (error) {
+      errors.push(name + ': ' + error.message);
+    }
+  }
+  if (errors.length) throw new Error(errors.join('; '));
 }
 
 async function rollbackDeferredTransactions(transactions, rollback = rollbackDeferredInstall) {
@@ -1138,7 +963,7 @@ export async function cmdInstall(args, flags, dependencies = {}) {
       force,
       allowScripts,
       withShims,
-      deferFinalize: resolved.kind === 'stack' && resolved.source?.type === 'github',
+      deferFinalize: resolved.kind === 'stack',
       resolvedPackage: resolved,
       onProgress: (progress) => {
         if (progress.phase === 'installing') {
@@ -1202,14 +1027,14 @@ export async function cmdInstall(args, flags, dependencies = {}) {
     const nodeProject = getNodeProjectInfo(result.path);
     const includeDevDeps = Boolean(nodeProject?.packageJson?.scripts?.build);
     let stackRegistered = false;
-    let registrationAttempted = false;
     let registrationSnapshot = null;
     let installsCommitted = false;
     let relatedSkillResults = [];
     let relatedOutcome = null;
 
     try {
-      const depResult = resolved.source?.type === 'github'
+      const stagedNode = result.transaction && getStackRuntime(manifest) === 'node';
+      const depResult = stagedNode || resolved.source?.type === 'github'
         ? { installed: false, reason: 'Dependencies installed in the staged package' }
         : await installDependencies(result.path, manifest, {
             includeDevDeps,
@@ -1270,8 +1095,10 @@ export async function cmdInstall(args, flags, dependencies = {}) {
         }
       }
 
+      for (const transaction of deferredTransactions) {
+        await prepareDeferred(transaction);
+      }
       registrationSnapshot = snapshotStackRegistration(result.id, manifest);
-      registrationAttempted = true;
       addStack(result.id, {
         path: result.path,
         runtime: getStackRuntime(manifest),
@@ -1292,9 +1119,6 @@ export async function cmdInstall(args, flags, dependencies = {}) {
       }
 
       for (const transaction of deferredTransactions) {
-        await prepareDeferred(transaction);
-      }
-      for (const transaction of deferredTransactions) {
         const commit = commitDeferred(transaction);
         if (commit.cleanupError) {
           console.warn(`  Warning: installed ${transaction.id}, but could not remove its backup: ${commit.cleanupError}`);
@@ -1302,19 +1126,16 @@ export async function cmdInstall(args, flags, dependencies = {}) {
       }
       installsCommitted = true;
     } catch (stackError) {
-      let rollbackError = null;
       try {
-        if (registrationAttempted) restoreStackRegistration(registrationSnapshot);
-        if (!installsCommitted && deferredTransactions.length > 0) {
-          await rollbackDeferredTransactions(deferredTransactions, rollbackDeferred);
-        } else if (deferredTransactions.length === 0) {
-          await cleanupFailedStackInstall(result.id, result.path, stackRegistered);
-        }
+        await rollbackStackInstall(registrationSnapshot, async () => {
+          if (!installsCommitted && deferredTransactions.length > 0) {
+            await rollbackDeferredTransactions(deferredTransactions, rollbackDeferred);
+          } else if (deferredTransactions.length === 0) {
+            await cleanupFailedStackInstall(result.id, result.path, stackRegistered);
+          }
+        });
       } catch (error) {
-        rollbackError = error;
-      }
-      if (rollbackError) {
-        throw new Error(`${stackError.message}; rollback also failed: ${rollbackError.message}`);
+        throw new Error(`${stackError.message}; rollback also failed: ${error.message}`);
       }
       throw stackError;
     }
