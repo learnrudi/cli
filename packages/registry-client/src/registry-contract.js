@@ -1,3 +1,5 @@
+import { hasStackInventory, validateStackInventory } from './stack-inventory.js';
+
 const PACKAGE_KINDS = new Set([
   'stack',
   'skill',
@@ -188,6 +190,7 @@ function legacyInstallType(source) {
 export function normalizeRegistryPackage(value, kindHint) {
   const pkg = asObject(value, 'Registry package');
   const kind = requirePackageIdentity(pkg, kindHint);
+  if (hasStackInventory(pkg)) validateStackInventory(pkg);
   const meta = pkg.meta && typeof pkg.meta === 'object' && !Array.isArray(pkg.meta)
     ? pkg.meta
     : {};
@@ -333,7 +336,19 @@ function v2Packages(index, kind) {
         { packageId: id }
       );
     }
-    if (pkg.kind === kind) matches.push(pkg);
+    if (pkg.kind !== kind) continue;
+    if (pkg.source?.type === 'github') {
+      throw new RegistryContractError('Registry package cannot select a pinned GitHub source: ' + id);
+    }
+    if (kind === 'stack') {
+      const expected = 'catalog/stacks/' + id.slice(6);
+      if (!/^stack:[a-z0-9][a-z0-9_-]*$/.test(id)
+        || (pkg.path !== undefined && pkg.path !== expected)
+        || (pkg.install?.source === 'catalog' && pkg.install.path !== expected)) {
+        throw new RegistryContractError('Registry stack path mismatch: ' + id);
+      }
+    }
+    matches.push(pkg);
   }
 
   return matches;

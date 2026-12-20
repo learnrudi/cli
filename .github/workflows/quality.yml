@@ -52,6 +52,11 @@ jobs:
       - name: Build
         run: pnpm build
 
+      - name: Test registry installs and rollback with the built CLI
+        env:
+          RUDI_TEST_BUILT_CLI: '1'
+        run: node --test src/__tests__/unit/registry-distribution.test.js
+
       - name: Verify generated distribution
         run: git diff --exit-code -- dist src/packages-manifest.json
 

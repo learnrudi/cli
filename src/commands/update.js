@@ -8,6 +8,9 @@ import * as fs from 'node:fs/promises';
 import * as path from 'path';
 import {
   addStack,
+  commitDeferredInstall,
+  prepareDeferredInstall,
+  rollbackDeferredInstall,
   getLockfilePath,
   getInstallPathForPackage,
   inspectRegistrySkillUpdate,
@@ -28,6 +31,8 @@ import {
   getStackCommand,
   getStackRuntime,
   loadManifest,
+  snapshotStackRegistration,
+  rollbackStackInstall,
   validateStackEntryPoint,
 } from './install.js';
 import {
@@ -510,7 +515,10 @@ const defaultDependencies = {
   fetchIndex,
   listInstalled,
   resolvePackage: coreResolvePackage,
-  updatePackage: coreUpdatePackage,
+  updatePackage: (id, options) => coreUpdatePackage(id, {
+    ...options,
+    deferFinalize: id.startsWith('stack:'),
+  }),
   getPackageLockfilePath: getLockfilePath,
   createStackUpdateSnapshot,
   restoreStackUpdateSnapshot,
@@ -660,6 +668,44 @@ function logSkillProjectionFailures(skillProjection, deps) {
   }
 }
 
+async function rollbackStackUpdate(transaction) {
+  await rollbackStackInstall(transaction.registration, () => rollbackDeferredInstall(transaction));
+}
+
+// Keep staged backups through the single batch index pass. Missing credentials
+// defer tool discovery, while a failing process invalidates its replacement.
+async function finishStackUpdates(packages, flags, deps) {
+  const stacks = packages.filter(pkg => pkg.kind === 'stack');
+  let indexResult;
+  let indexError;
+  try {
+    indexResult = await rebuildUpdatedStackIndex(stacks.map(pkg => pkg.id), flags, deps);
+  } catch (error) {
+    indexError = error;
+  }
+  const failures = [];
+  for (const { id, result } of stacks) {
+    const transaction = result.transaction;
+    if (!transaction) continue;
+    delete result.transaction;
+    const entry = indexResult?.index?.byStack?.[id];
+    if (indexError || !entry || (entry.error && !entry.missingSecrets?.length)) {
+      let error = 'Tool indexing failed for ' + id;
+      try {
+        await rollbackStackUpdate(transaction);
+      } catch (rollbackError) {
+        error += '; rollback failed: ' + rollbackError.message;
+      }
+      failures.push({ id, error });
+      continue;
+    }
+    const commit = commitDeferredInstall(transaction);
+    if (commit.cleanupError) deps.error('Stack backup cleanup failed: ' + commit.cleanupError);
+  }
+  if (indexError) throw new Error([indexError.message, ...failures.map(item => item.error)].join('; '));
+  return { indexResult, failures };
+}
+
 async function updateOnePackage(pkg, flags, deps) {
   deps.log(`Updating ${pkg.id}...`);
   const kind = pkg.kind || packageKindFromId(pkg.id);
@@ -699,6 +745,10 @@ async function updateOnePackage(pkg, flags, deps) {
         throw new Error(`Stack validation failed: ${validation.error}`);
       }
 
+      if (result.transaction) {
+        await prepareDeferredInstall(result.transaction);
+        result.transaction.registration = snapshotStackRegistration(pkg.id, manifest);
+      }
       deps.registerStack(pkg.id, {
         path: result.path,
         runtime: getStackRuntime(manifest),
@@ -710,7 +760,14 @@ async function updateOnePackage(pkg, flags, deps) {
   } catch (error) {
     if (snapshot) {
       try {
-        await deps.restoreStackUpdateSnapshot(snapshot);
+        if (result?.installUnchanged) {
+          await deps.discardStackUpdateSnapshot(snapshot);
+        } else if (result?.transaction) {
+          await rollbackStackUpdate(result.transaction);
+          await deps.discardStackUpdateSnapshot(snapshot);
+        } else {
+          await deps.restoreStackUpdateSnapshot(snapshot);
+        }
       } catch (rollbackError) {
         throw new Error(
           `${error.message}; stack rollback failed: ${rollbackError.message}`,
@@ -938,11 +995,17 @@ export async function runUpdate(args = [], flags = {}, deps = defaultDependencie
     }
   }
 
+  const { indexResult, failures } = await finishStackUpdates(updatedPackages, flags, deps);
+  for (const failure of failures) {
+    if (failure.id === target?.id) throw new Error(failure.error);
+    failedPackages.push(failure);
+    deps.error(failure.error);
+    updatedPackages.splice(updatedPackages.findIndex(item => item.id === failure.id), 1);
+  }
   const updatedStackIds = updatedPackages
     .filter(pkg => pkg.kind === 'stack')
     .map(pkg => pkg.id);
   const updatedSkillIds = getUpdatedSkillIds(updatedPackages);
-  const indexResult = await rebuildUpdatedStackIndex(updatedStackIds, flags, deps);
   const skillProjection = await syncSelectedSkillsToNativeHosts({
     targets: skillSyncTargets,
     skillIds: updatedSkillIds,

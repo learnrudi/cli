@@ -142,9 +142,31 @@ is interrupted, inspect the lock's PID and retained directories before removing
 a stale lock or resuming; automatic crash recovery is not provided.
 
 Runtime locks use `runtime-tree-v1`: they include bundled dependencies and
-permit only symlinks resolving within the installation. Other package locks
-retain their existing checksum rules. Keep the matching CLI version when
-verifying or rolling back a runtime that uses this checksum mode.
+permit only symlinks resolving within the installation. Use the matching CLI
+version to verify or roll back a package with a versioned checksum mode.
+
+Registry stack installs and updates verify every listed source file against
+its schema 2 inventory before preparing dependencies. A missing file or a size
+or SHA-256 mismatch stops the install. Retry with a refreshed index if the
+registry changed mid-download. The CLI keeps the previous stack and lock
+through build, validation and tool discovery. Stacks installed for a skill
+also build and validate their entrypoint before the CLI writes the stack lock.
+On POSIX only verified scripts listed in `executablePaths` receive execute
+permission at download. Older schema 2 stacks without an inventory use a
+bounded compatibility path with weaker integrity guarantees.
+
+New registry stack locks use `catalog-stack-v1` to separate mutable data
+from installed code. Updates and forced installs preserve tracked Notion
+databases, legacy Google account data, private environment files and outputs.
+The CLI keeps original runs in the backup through tool discovery, so a failed
+launch cannot change them by writing to the migration destination.
+The CLI checks a legacy root `.env.example` against the original lock and
+leaves that shipped template out of the replacement.
+If the previous lock is missing or the CLI cannot verify local changes,
+replacement stops. Older locks can predate a build. Back up the existing
+directory before reconciling it.
+See [registry stack delivery and recovery](docs/cli-layout-and-installation.md#registry-stack-delivery-and-recovery)
+for limits, local development and rollback.
 
 GitHub source installs accept only the exact public HTTPS form
 `https://github.com/<owner>/<repo>/tree/<ref>/<stack-path>`. RUDI resolves the
@@ -411,7 +433,7 @@ rudi shims check         # Validate shim targets exist
 
 ```bash
 rudi update stack:slack             # Update one stack and rebuild its tool index
-rudi update stack:slack --preserve-state  # Opt in to preserving install-local state paths
+rudi update stack:slack --preserve-state  # Keep runs/ inside the installed stack
 rudi update skill:rudi-diagnose     # Reconcile already-managed host projections
 rudi update --all                    # Explicitly update the whole installed inventory
 rudi remove skill:rudi-diagnose     # Remove only unchanged RUDI-owned projections

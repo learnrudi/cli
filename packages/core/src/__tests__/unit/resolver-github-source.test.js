@@ -80,6 +80,8 @@ test('resolvePackage turns a public GitHub tree into a pinned stack and operator
     assert.equal(resolved.version, '1.2.3');
     assert.equal(resolved.source.resolvedCommit, commit);
     assert.equal(resolved.source.path, stackPath);
+    assert.deepEqual(resolved.dependencies.map(dep => dep.id), ['runtime:node']);
+    assert.equal(resolved.inventory, undefined);
     assert.deepEqual(
       resolved.relatedSkills.map((skill) => ({
         id: skill.id,

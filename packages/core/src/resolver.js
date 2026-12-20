@@ -84,6 +84,8 @@ async function buildResolvedPackage(mergedPkg, relatedSkillsOverride, requestedI
     name: mergedPkg.name,
     version: mergedPkg.version,
     path: mergedPkg.path,
+    ...(mergedPkg.inventory === undefined ? {} : { inventory: mergedPkg.inventory }),
+    ...(mergedPkg.executablePaths ? { executablePaths: mergedPkg.executablePaths } : {}),
     description: mergedPkg.description,
     runtime: mergedPkg.runtime,
     entry: mergedPkg.entry,

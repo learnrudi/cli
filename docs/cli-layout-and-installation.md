@@ -130,6 +130,143 @@ To trace a command, start with `package.json`'s `bin` field, then
 imports. For example, `rudi install` reaches core installation/registry/shim
 logic; `rudi run` reaches the runner; MCP clients invoke the separate router.
 
+## Registry stack delivery and recovery
+
+A schema `"2"` index can include `inventory` on each official stack package.
+Version 1 lists files in strictly increasing JavaScript string order, relative
+to `catalog/stacks/<slug>`. Each record contains exactly `path`, byte `size`
+and a lowercase hexadecimal `sha256`. The list includes the original
+`manifest.json`. A stack can contain up to 4,096 files, 32 MiB per file and
+128 MiB total. Unsafe paths, case collisions, file/directory conflicts and
+unsupported inventory formats fail before delivery. Each path segment must
+start with an ASCII letter, digit or underscore. It can also contain periods
+and hyphens after the first character, cannot end in a period and has a
+255-character limit. Hidden entries, local state, secret files, dependency
+directories and generated paths such as `src/build/` are excluded.
+
+An official stack package in the index can also declare `executablePaths`.
+When present, it is a nonempty sorted list of unique paths in that inventory.
+Keep it out of authored manifests. Registry derives the list from tracked
+executable scripts. The CLI verifies the bytes and requires a shebang with
+an absolute interpreter path. It creates only those scripts with mode
+`0755` on POSIX, subject to the process umask. Other downloaded files are
+regular nonexecutable files. Local source permissions do not override the
+index. Files from older indexes receive no execute bits at download.
+
+The CLI reads the index from the configured registry. It downloads official
+files from `https://raw.githubusercontent.com/learnrudi/registry/main/` with
+encoded path segments and a 30-second timeout per request. It rejects redirects,
+partial responses and byte mismatches. A changed file on `main` can interrupt
+an install. Rerun the command to refresh the index. The hashes check consistency
+with the selected index. They do not authenticate its publisher. An explicit
+GitHub tree URL continues to use its own commit-pinned download and script policy.
+
+For a local registry, regenerate its index after editing stack files and run
+the following from a shell with the intended RUDI home selected.
+
+```bash
+USE_LOCAL_REGISTRY=true RUDI_REGISTRY_ROOT=/path/to/registry rudi install stack:demo
+```
+
+Replace `demo` with an indexed stack. The explicit root takes precedence over
+cached and auto-discovered indexes. Searches refresh the cache under the
+selected RUDI home. Read-only lookups with `persist: false` leave that cache
+untouched. An unavailable explicit index stops
+resolution. The CLI checks local inventory bytes and refuses symbolic links.
+Unlisted assets and prepared dependencies from the source checkout stay out
+of the download. Dependency installation can still require network access.
+
+**Transition for older schema 2 indexes.** Directory enumeration requires
+both `inventory` and `executablePaths` to be absent. Local enumeration and
+remote GitHub Contents listings use the same file and byte limits, with
+at most 256 directories including the
+root and 32 nested levels. Remote listings must be smaller than 1,000 entries
+and at most 4 MiB each. The CLI ignores dependency directories, private files
+and generated state before reading their contents. This compatibility path
+accepts legacy `dist/` directories. It reads listed portable files as bytes
+and checks sizes when provided. Failed listings or
+file reads stop installation. This mode lacks a trusted file list and SHA-256
+coverage. A malformed or mismatched inventory never activates it.
+
+**Replacement and locks.** The installer prepares dependencies in
+`stacks/.<slug>.install-lock/next` under the RUDI home. The command retains
+the previous tree through build, entrypoint checks, registration and MCP
+discovery. Missing credentials can defer discovery. A stack required by a
+skill goes through the same build and entrypoint checks in staging before
+its lock is written. For example, `rudi install skill:github --no-sync-skills`
+can build the required GitHub stack even when native skill sync is disabled.
+
+The stack lock records the verified inventory version, file count and
+SHA-256 of compact JSON with
+fields ordered as `version, files` and `path, size, sha256`. Its separate
+`checksum` covers the installed tree after manifest normalization and build
+and tracks POSIX executability. New catalog stack locks use
+`catalog-stack-v1`. Dependency directories such as `node_modules` and
+virtual environments stay outside this checksum and the source receipt.
+
+**User data on replacement.** By default the CLI copies `runs/` to
+`state/stacks/<slug>/runs/` before tool discovery. Directories can merge,
+but a file collision stops replacement. The original runs stay in the backup
+until activation commits. Allow space for the copies during installation.
+Use `rudi update stack:demo --preserve-state` to keep runs inside the stack.
+The following local paths stay under the install root and are excluded from
+the catalog stack checksum.
+
+- `databases.json` for Notion, plus `accounts/`, `state.json`, `token.json`,
+  `credentials.json`, `secrets.json` and `config.local.json`
+- `.env` and `.env.*` except the exact name `.env.example`
+- `.chrome-profiles/` and `.state/`
+- `output/`, `outputs/`, `downloads/` and `clips/`
+
+The CLI copies retained state before activation, keeping originals for
+rollback. A package cannot add to that list or supply files in those paths.
+Use a separate data directory for other persistent files. A stale or missing
+lock, unverified local changes, a state collision or an unsafe state copy
+can stop replacement even with `--force`. Preserve the old tree, review the
+differences and reconcile it with the previously installed version before
+retrying. Unknown checksum modes stop replacement.
+
+**Legacy environment templates.** Older clients included the root
+`.env.example` in the package checksum. The CLI verifies it with the
+previous code and leaves it behind after a successful upgrade. An edited,
+missing or unexpected template stops replacement. Private files such as
+`.env` and `.env.local` stay in place alongside user data such as Notion's
+`databases.json`. New inventory and legacy listing downloads both exclude
+hidden environment files, including the template.
+
+**Recovering an older install.** Some legacy CLI versions wrote a lock
+before building. An untouched stack can therefore report unverified local
+changes. A lock without a checksum mode is accepted when the previous
+code checksum matches after excluding the reserved data paths. Neither
+`--preserve-state` nor `--force` bypasses verification.
+
+1. Stop using the stack while recovering it. Make a private backup outside
+   the installation of the complete tree, its `locks/stacks/<slug>.lock.yaml`
+   and `state/stacks/<slug>/` if present. Protect any local credentials.
+2. Compare the tree with the exact prior version. If you can account for
+   extra build output such as `dist/`, move just that output to a separate
+   private location. Keep the original lock intact. The old stack may need
+   that output to run.
+3. Retry the update. On refusal, restore the set-aside files to their
+   original paths before using the old stack again. If you cannot explain
+   the changes or the lock is missing, keep the backup and old installation
+   intact and resolve ownership before retrying. After success, verify your
+   data and the new entrypoint before retiring any backup.
+
+When replacement fails, the CLI restores the original package, runs, lock
+and registration. Edits or deletions of the migrated copies during startup
+do not affect those originals. Cleanup removes the copies it can still
+identify and any directories it created that are now empty. Other files
+and replacements at the same paths remain in place. Inspect any conflicts
+before retrying. The CLI restores changed cached tools separately and reports
+rollback errors. Related packages have separate transactions. The installer
+cannot undo external side effects such as a stack writing to existing files
+outside the installation.
+
+If a process is interrupted, another install stops at the existing lock
+directory. Inspect its `previous/` and `next/` trees and the active installation
+before attempting recovery. There is no automatic crash recovery.
+
 ## Fresh installation procedure
 
 Use a supported Node 22 or 24.22+ installation with npm. pnpm is needed only when
