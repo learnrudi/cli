@@ -31,6 +31,10 @@ nonzero on incomplete setup; `rudi list` includes dynamic npm tools. Check
 `rudi --version` and the installed package's `engines` before applying source
 guidance to a published release.
 
+The npm package includes both task workers and a universal macOS audit
+helper. Registered task containment still requires Darwin 24 on x64.
+See the [installation guide](docs/cli-layout-and-installation.md) for package contents.
+
 Registry and CLI releases are independent. The Registry's accepted
 [Node manifest](https://github.com/learnrudi/registry/blob/main/catalog/runtimes/node.json)
 was 24.21.0 at the October 20, 2026 source review. That still falls below this
