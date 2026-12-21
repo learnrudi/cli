@@ -15,6 +15,7 @@
  * - Handle null IDs: MCP notifications have id: null
  */
 
+import { deviceRouter } from './connectors/router.js';
 import { spawn } from 'child_process';
 import * as fs from 'fs';
 import * as path from 'path';
@@ -664,6 +665,7 @@ async function executeStackTool({ stackId, toolName, arguments: arguments_ }) {
  * @param {JsonRpcRequest} request
  * @returns {Promise<JsonRpcResponse>}
  */
+const hybrid = deviceRouter(RUDI_HOME, discoverStackTools, executeStackTool, log);
 const dispatcher = createRouterDispatcher({
   protocolVersion: PROTOCOL_VERSION,
   serverInfo: { name: 'rudi-router', version: '1.0.0' },
@@ -672,8 +674,8 @@ const dispatcher = createRouterDispatcher({
   // even when discovery is unavailable. Hosted consumers keep the shared
   // core's fail-closed discovered-only default.
   callPolicy: 'adapter-authoritative',
-  discoverStackTools,
-  executeStackTool,
+  discoverStackTools: hybrid.discover,
+  executeStackTool: hybrid.call,
 });
 const { handleRequest } = dispatcher;
 

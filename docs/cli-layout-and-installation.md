@@ -5,6 +5,57 @@ The editable CLI lives at `RUDI/apps/platform/cli`. It produces the npm package
 capabilities and local state. Building this checkout does not replace an
 already installed `rudi` command.
 
+## Using Admin connectors
+
+This source adds an opt-in connection to the RUDI gateway. Initial sign-in
+requires a desktop browser on macOS or Linux, a configured public client and
+an active account with tool grants. The router itself uses outbound HTTPS.
+Only the CLI sign-in temporarily listens on the loopback address
+`http://127.0.0.1:53683/callback`. The browser must run on the same device.
+
+```sh
+rudi connectors login
+rudi connectors list
+rudi connectors info hamilton-county-auditor
+rudi connectors enable hamilton-county-auditor
+rudi connectors enable cagis
+rudi connectors connect brave-search work
+rudi connectors enable brave-search
+rudi connectors connect google-calendar work
+rudi connectors enable google-calendar
+rudi connectors use google-calendar work
+rudi connectors disable cagis
+rudi connectors disconnect brave-search work
+rudi connectors logout
+```
+
+Run each example only for the capabilities you need. Finish browser setup
+before enabling a provider. The browser signs in independently of the CLI.
+Use the same RUDI account on every device. Choose a non-sensitive alias of
+1–32 letters, digits, hyphens or underscores. Saving an existing alias replaces
+its credentials. Connect again to renew or change them. Disconnect removes
+RUDI's saved access. Revoke the provider grant separately if needed.
+
+- `list` includes local installations separately. `list --json` returns the
+  authenticated connector catalog. `info <id> --json` includes aliases and
+  exact tool names. Use `rudi list stacks --json` for installed packages.
+- Start a fresh router session after login or logout. Refresh MCP discovery
+  after changing settings on any device. Some agent hosts require a new
+  session. A grant alone leaves the original local tool in place.
+- Discovery reserves an exact managed name, including after disabling.
+  A remote failure, inactive connection or revoked grant blocks that route.
+  The router neither retries nor selects another account. Other local tools
+  remain available. A timeout can leave the outcome uncertain.
+- The device stores a short-lived RUDI access token and reserved names in
+  `$RUDI_HOME/state/connectors/session.json` with mode 0600. Keep the enclosing
+  directory private. Provider keys and refresh tokens stay on the service.
+  Sign in again on expiry. Logout removes the device session and leaves
+  account preferences intact.
+- Use `RUDI_ROUTER_LOCAL_ONLY=1` in an explicitly local process for recovery
+  or scheduled jobs with their own configuration. The private Admin router
+  must use this mode to prevent recursive routing. Keep service homes separate
+  from interactive logins. Never copy a home directory across devices.
+
 ## Annotated repository tree
 
 ```text
@@ -15,6 +66,7 @@ RUDI/                                  Workspace; not a parent Git repository
             ├── src/                   Editable CLI and runtime implementation
             │   ├── index.js           Parses argv and dispatches CLI commands
             │   ├── commands/          Command validation, orchestration, output
+            │   ├── connectors/              Browser login, device session, hosted client and routing
             │   ├── agent-host/        Native host adapters and launch/workspace lifecycle
             │   ├── daemon/            Local HTTP routes and daemon lifecycle
             │   ├── contracts/         Source of the daemon OpenAPI contract

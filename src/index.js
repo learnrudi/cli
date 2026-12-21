@@ -44,6 +44,7 @@ import { cmdHome } from './commands/home.js';
 import { cmdInit } from './commands/init.js';
 import { cmdUpdate } from './commands/update.js';
 import { cmdWhich } from './commands/which.js';
+import { cmdConnectors } from './commands/connectors.js';
 import { cmdAuth } from './commands/auth.js';
 import { cmdMcp } from './commands/mcp.js';
 import { cmdIntegrate } from './commands/integrate.js';
@@ -160,6 +161,10 @@ async function main() {
 
       case 'info':
         await cmdInfo(args, flags);
+        break;
+
+      case 'connectors':
+        await cmdConnectors(args, flags);
         break;
 
       case 'auth':

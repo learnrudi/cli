@@ -39,6 +39,7 @@ CORE COMMANDS
   agent group <cmd>     Launch and manage cross-provider groups
 
 ADVANCED COMMANDS
+  connectors <cmd>      Sign in and manage synced Admin connectors
   auth <cmd>            Authenticate supported providers
   check <pkg>           Validate package installation state
   info <pkg>            Show package details
@@ -89,6 +90,15 @@ PACKAGE TYPES
 }
 
 function printCommandHelp(command) {
+  if (command === 'connectors') {
+    console.log(`rudi connectors login | logout | list
+rudi connectors info | enable | disable <id>
+rudi connectors connect | disconnect | use <id> [account]
+Use a browser for provider setup. Never enter a key on the command line.
+Settings sync across signed-in devices. Refresh tool discovery after changes.
+Use --json for structured output.`);
+    return;
+  }
   const retired = {
     apply: 'Provider transcripts remain authoritative; organization-plan execution was removed.',
     database: 'Use Studio only if you still need the isolated compatibility database.',

@@ -232,6 +232,17 @@ rudi secrets get OPENAI_API_KEY        # Print raw value for scripts only
 rudi secrets remove SLACK_BOT_TOKEN    # Remove a secret
 ```
 
+### Connectors
+
+With a configured RUDI gateway, `rudi connectors login` signs this device in.
+Run `rudi connectors list`, then `rudi connectors info <id>` to check which
+Admin tools your account can enable. Use `rudi connectors connect <id>` for
+provider setup in the browser. Keep credentials out of the command line.
+
+See [sign-in, routing and recovery](docs/cli-layout-and-installation.md#using-admin-connectors).
+The local router works without signing in. The hosted service and published
+CLI need compatible releases before this feature is available.
+
 ### Integrating with AI Agent Hosts
 
 See [Frontier Agent Hosts](docs/frontier-agent-hosts.md) for the complete
