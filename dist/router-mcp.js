@@ -1,76 +1,321 @@
 #!/usr/bin/env node
 
+// src/connectors/client.js
+import { randomUUID } from "node:crypto";
+var RESOURCE = "https://router.learnrudi.com/mcp";
+var API = RESOURCE + "/connectors";
+var protocol = "2025-11-25";
+var namePattern = /^[a-z0-9-]+\.[A-Za-z0-9_-]+$/;
+async function readReply(response) {
+  if (response.status === 401) throw new Error("Sign in using rudi connectors login.");
+  if (response.status === 403) throw new Error("Connector access denied.");
+  if (response.status === 429) throw new Error("Connector quota reached.");
+  if (!response.ok) throw new Error("Connector unavailable. Check your connection and setup.");
+  if (response.status === 202 || response.status === 204) return null;
+  const chunks = [];
+  let bytes = 0;
+  for await (const chunk of response.body) {
+    bytes += chunk.length;
+    if (bytes > 2 * 1024 * 1024) throw new Error("Connector response too large.");
+    chunks.push(chunk);
+  }
+  const value = Buffer.concat(chunks).toString("utf8");
+  const stream = response.headers.get("content-type")?.startsWith("text/event-stream");
+  const payload = stream ? value.split(/\r?\n/).filter((line) => line.startsWith("data:")).map((line) => line.slice(5)).join("\n") : value;
+  try {
+    return JSON.parse(payload);
+  } catch {
+    throw new Error("Invalid connector response.");
+  }
+}
+function createConnectorClient(token, transport = fetch) {
+  async function request(url, body, timeout = 6e3) {
+    const access = await token();
+    if (!access) throw new Error("Use rudi connectors login.");
+    const headers = {
+      authorization: "Bearer " + access,
+      accept: "application/json, text/event-stream",
+      "content-type": "application/json",
+      "mcp-protocol-version": protocol
+    };
+    let response;
+    try {
+      response = await transport(url, {
+        method: body ? "POST" : "GET",
+        redirect: "error",
+        headers,
+        body: body && JSON.stringify(body),
+        signal: AbortSignal.timeout(timeout)
+      });
+    } catch {
+      throw new Error("Admin unavailable. The outcome of a submitted request may be uncertain.");
+    }
+    return readReply(response);
+  }
+  async function rpc(method, params) {
+    const id = randomUUID();
+    const result = await request(
+      RESOURCE,
+      { jsonrpc: "2.0", id, method, params },
+      method === "tools/call" ? 28e3 : 6e3
+    );
+    if (result?.id !== id || result.jsonrpc !== "2.0" || result.error || !result.result) {
+      throw new Error("Remote tool unavailable. Check access and connector status.");
+    }
+    return result.result;
+  }
+  async function initialize() {
+    const reply = await rpc("initialize", {
+      protocolVersion: protocol,
+      capabilities: {},
+      clientInfo: { name: "rudi-connectors", version: "1.0.0" }
+    });
+    if (reply.protocolVersion !== protocol || !reply.capabilities?.tools)
+      throw new Error("Unsupported connector gateway.");
+    await request(RESOURCE, { jsonrpc: "2.0", method: "notifications/initialized" });
+  }
+  return {
+    async catalog() {
+      const data = await request(API);
+      if (!Array.isArray(data?.connectors) || data.connectors.some(
+        (c) => !/^[a-z0-9-]+$/.test(c.id) || !Array.isArray(c.tools) || c.tools.some((n) => !namePattern.test(n)) || typeof c.enabled !== "boolean" || typeof c.ready !== "boolean"
+      ))
+        throw new Error("Invalid connector catalog.");
+      return data.connectors;
+    },
+    change: (action, id, account, extra = {}) => request(API, { action, id, account, ...extra }, 2e4),
+    async list() {
+      await initialize();
+      const result = await rpc("tools/list", {});
+      if (!Array.isArray(result.tools) || result.nextCursor || result.tools.some(
+        (t) => !namePattern.test(t.name) || t.inputSchema?.type !== "object" || typeof t.description !== "string"
+      )) {
+        throw new Error("Invalid remote tool list.");
+      }
+      return result.tools;
+    },
+    async call(name, args) {
+      await initialize();
+      const result = await rpc("tools/call", { name, arguments: args });
+      if (!Array.isArray(result.content)) throw new Error("Invalid tool result.");
+      return result;
+    }
+  };
+}
+
+// src/connectors/session.js
+import fs from "node:fs";
+import path from "node:path";
+import { randomUUID as randomUUID2 } from "node:crypto";
+function deviceSession(home) {
+  const dir = path.join(home, "state", "connectors");
+  const file = path.join(dir, "session.json");
+  function read() {
+    try {
+      const stat = fs.lstatSync(file);
+      if (!stat.isFile() || stat.mode & 63 || stat.uid !== process.getuid?.() || stat.size > 262144 || fs.realpathSync(file) !== file)
+        throw new Error();
+      const data = JSON.parse(fs.readFileSync(file, "utf8"));
+      if (!Array.isArray(data.reserved) || typeof data.access !== "string" || !Number.isSafeInteger(data.expires))
+        throw new Error();
+      return data;
+    } catch (err) {
+      if (err.code === "ENOENT") return null;
+      throw new Error("Invalid private connector session. Sign in again.");
+    }
+  }
+  function save(data) {
+    fs.mkdirSync(dir, { recursive: true, mode: 448 });
+    if (fs.realpathSync(dir) !== dir || fs.statSync(dir).mode & 63)
+      throw new Error("Connector directory must be private.");
+    const tmp = path.join(dir, randomUUID2());
+    fs.writeFileSync(tmp, JSON.stringify(data), { mode: 384, flag: "wx" });
+    fs.renameSync(tmp, file);
+  }
+  return {
+    read,
+    save,
+    logout: () => fs.rmSync(file, { force: true }),
+    token() {
+      const data = read();
+      if (!data || data.expires <= Date.now())
+        throw new Error("Use rudi connectors login to renew your session.");
+      return data.access;
+    }
+  };
+}
+
+// src/connectors/router.js
+function createHybridRouter({
+  client,
+  localDiscovery,
+  localCall,
+  reserved = [],
+  remember = () => {
+  },
+  warn = () => {
+  }
+}) {
+  const managed = new Set(reserved);
+  let routes = /* @__PURE__ */ new Map();
+  let refresh;
+  let attempted = false;
+  async function update() {
+    const catalog = await client.catalog();
+    const enabled = /* @__PURE__ */ new Set();
+    let changed = false;
+    for (const entry of catalog) {
+      if (!entry.enabled && entry.revision === 0) continue;
+      for (const name of entry.tools) {
+        if (!managed.has(name)) {
+          managed.add(name);
+          changed = true;
+        }
+        if (entry.ready && entry.enabled) enabled.add(name);
+      }
+    }
+    if (changed) remember([...managed]);
+    const next = /* @__PURE__ */ new Map();
+    for (const tool of enabled.size ? await client.list() : []) {
+      if (!enabled.has(tool.name) || next.has(tool.name)) throw new Error("Unexpected remote tool.");
+      next.set(tool.name, tool);
+    }
+    routes = next;
+  }
+  function sync() {
+    refresh ??= update().catch(() => {
+      routes = /* @__PURE__ */ new Map();
+      warn("Admin connectors unavailable. Check rudi connectors list.");
+    }).finally(() => {
+      attempted = true;
+      refresh = void 0;
+    });
+    return refresh;
+  }
+  return {
+    async discover() {
+      const [local] = await Promise.all([localDiscovery(), sync()]);
+      const stacks = /* @__PURE__ */ new Map();
+      for (const stack of local) {
+        const id = stack.stackId.replace(/^stack:/, "");
+        stacks.set(
+          stack.stackId,
+          stack.tools.filter((t) => !managed.has(id + "." + t.name))
+        );
+      }
+      for (const [full, tool] of routes) {
+        const [id, name] = full.split(".");
+        const key = "stack:" + id;
+        if (!stacks.has(key)) stacks.set(key, []);
+        stacks.get(key).push({ ...tool, name, description: "[Admin] " + tool.description });
+      }
+      return [...stacks].map(([stackId, tools]) => ({ stackId, tools }));
+    },
+    async call(request) {
+      const name = request.stackId.replace(/^stack:/, "") + "." + request.toolName;
+      if (!attempted || refresh || managed.has(name) && !routes.has(name)) await sync();
+      if (!managed.has(name)) return localCall(request);
+      if (!routes.has(name)) throw new Error("Remote connector disabled or unavailable.");
+      return client.call(name, request.arguments);
+    }
+  };
+}
+function deviceRouter(home, localDiscovery, localCall, warn) {
+  const local = { discover: localDiscovery, call: localCall };
+  if (process.env.RUDI_ROUTER_LOCAL_ONLY === "1") return local;
+  const session = deviceSession(home);
+  const login = session.read();
+  if (!login) return local;
+  const client = createConnectorClient(() => {
+    const access = session.token();
+    if (access !== login.access) throw new Error("Connector session changed. Restart the router.");
+    return access;
+  });
+  return createHybridRouter({
+    client,
+    localDiscovery,
+    localCall,
+    warn,
+    reserved: login.reserved,
+    remember(reserved) {
+      const current = session.read();
+      if (current?.access === login.access)
+        session.save({ ...current, reserved: [.../* @__PURE__ */ new Set([...current.reserved, ...reserved])] });
+    }
+  });
+}
+
 // src/router-mcp.js
 import { spawn } from "child_process";
-import * as fs4 from "fs";
-import * as path5 from "path";
+import * as fs5 from "fs";
+import * as path6 from "path";
 import * as readline from "readline";
 import * as os2 from "os";
 
 // packages/secrets/src/index.js
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import * as fs from "fs";
-import * as path2 from "path";
+import * as fs2 from "fs";
+import * as path3 from "path";
 
 // packages/env/src/index.js
-import path from "path";
+import path2 from "path";
 import os from "os";
-var RUDI_HOME = process.env.RUDI_HOME ? path.resolve(process.env.RUDI_HOME) : path.join(os.homedir(), ".rudi");
-var CLAUDE_HOME = process.env.CLAUDE_HOME ? path.resolve(process.env.CLAUDE_HOME) : path.join(os.homedir(), ".claude");
+var RUDI_HOME = process.env.RUDI_HOME ? path2.resolve(process.env.RUDI_HOME) : path2.join(os.homedir(), ".rudi");
+var CLAUDE_HOME = process.env.CLAUDE_HOME ? path2.resolve(process.env.CLAUDE_HOME) : path2.join(os.homedir(), ".claude");
 var PATHS = {
   // Root
   home: RUDI_HOME,
   // Installed machine-local applications
-  apps: path.join(RUDI_HOME, "apps"),
+  apps: path2.join(RUDI_HOME, "apps"),
   // Installed RUDI packages
-  packages: path.join(RUDI_HOME, "packages"),
-  stacks: path.join(RUDI_HOME, "stacks"),
-  skills: path.join(RUDI_HOME, "skills"),
-  prompts: path.join(RUDI_HOME, "skills"),
+  packages: path2.join(RUDI_HOME, "packages"),
+  stacks: path2.join(RUDI_HOME, "stacks"),
+  skills: path2.join(RUDI_HOME, "skills"),
+  prompts: path2.join(RUDI_HOME, "skills"),
   // Backward compat alias -> skills
-  workflows: path.join(RUDI_HOME, "workflows"),
+  workflows: path2.join(RUDI_HOME, "workflows"),
   // Durable generated artifacts. `output/` is retained only as a legacy
   // compatibility path while existing consumers migrate to `outputs/`.
-  outputs: path.join(RUDI_HOME, "outputs"),
-  legacyOutput: path.join(RUDI_HOME, "output"),
+  outputs: path2.join(RUDI_HOME, "outputs"),
+  legacyOutput: path2.join(RUDI_HOME, "output"),
   // Runtimes (interpreters: node, python, deno, bun)
-  runtimes: path.join(RUDI_HOME, "runtimes"),
+  runtimes: path2.join(RUDI_HOME, "runtimes"),
   // Binaries (utility CLIs: ffmpeg, imagemagick, ripgrep, etc.)
-  binaries: path.join(RUDI_HOME, "binaries"),
+  binaries: path2.join(RUDI_HOME, "binaries"),
   // Legacy RUDI-managed agent metadata. Retained only for explicit migration
   // and removal; native Agent Hosts are discovered outside ~/.rudi.
-  agents: path.join(RUDI_HOME, "agents"),
+  agents: path2.join(RUDI_HOME, "agents"),
   // Runtime binaries (content-addressed)
-  store: path.join(RUDI_HOME, "store"),
+  store: path2.join(RUDI_HOME, "store"),
   // Shims (symlinks to store/)
-  bins: path.join(RUDI_HOME, "bins"),
+  bins: path2.join(RUDI_HOME, "bins"),
   // Lockfiles
-  locks: path.join(RUDI_HOME, "locks"),
+  locks: path2.join(RUDI_HOME, "locks"),
   // Secrets (OS Keychain preferred, encrypted file fallback)
-  vault: path.join(RUDI_HOME, "vault"),
+  vault: path2.join(RUDI_HOME, "vault"),
   // Database (shared with Studio)
   db: RUDI_HOME,
-  dbFile: path.join(RUDI_HOME, "rudi.db"),
+  dbFile: path2.join(RUDI_HOME, "rudi.db"),
   // Cache
-  cache: path.join(RUDI_HOME, "cache"),
-  registryCache: path.join(RUDI_HOME, "cache", "registry.json"),
+  cache: path2.join(RUDI_HOME, "cache"),
+  registryCache: path2.join(RUDI_HOME, "cache", "registry.json"),
   // Config
-  config: path.join(RUDI_HOME, "config.json"),
+  config: path2.join(RUDI_HOME, "config.json"),
   // Logs
-  logs: path.join(RUDI_HOME, "logs")
+  logs: path2.join(RUDI_HOME, "logs")
 };
 
 // packages/secrets/src/index.js
 var runOp = promisify(execFile);
-var SECRETS_FILE = path2.join(PATHS.home, "secrets.json");
+var SECRETS_FILE = path3.join(PATHS.home, "secrets.json");
 function isSecretsObject(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 function loadSecretsWithoutMutation() {
   try {
-    if (!fs.existsSync(SECRETS_FILE)) return {};
-    const content = fs.readFileSync(SECRETS_FILE, "utf-8");
+    if (!fs2.existsSync(SECRETS_FILE)) return {};
+    const content = fs2.readFileSync(SECRETS_FILE, "utf-8");
     const secrets = JSON.parse(content);
     return isSecretsObject(secrets) ? secrets : {};
   } catch {
@@ -280,8 +525,8 @@ function createRouterDispatcher(options) {
 }
 
 // src/router-settings.js
-import fs2 from "node:fs";
-import path3 from "node:path";
+import fs3 from "node:fs";
+import path4 from "node:path";
 function invalid(detail) {
   throw new Error(`Invalid router-settings.json: ${detail}`);
 }
@@ -308,11 +553,11 @@ function validateTimeouts(timeouts) {
   }
 }
 function loadRouterSettings(rudiHome) {
-  const file = path3.join(rudiHome, "router-settings.json");
+  const file = path4.join(rudiHome, "router-settings.json");
   let raw;
   try {
-    if (fs2.statSync(file).size > 1024 * 1024) invalid("file exceeds 1 MiB");
-    raw = fs2.readFileSync(file, "utf8");
+    if (fs3.statSync(file).size > 1024 * 1024) invalid("file exceeds 1 MiB");
+    raw = fs3.readFileSync(file, "utf8");
   } catch (error) {
     if (error.code === "ENOENT") return {};
     if (error.message.startsWith("Invalid router-settings.json:")) throw error;
@@ -344,33 +589,33 @@ function toolTimeoutMs(stackId, toolName, overrides) {
 }
 
 // src/router-results.js
-import fs3 from "node:fs";
-import path4 from "node:path";
-import { randomUUID } from "node:crypto";
+import fs4 from "node:fs";
+import path5 from "node:path";
+import { randomUUID as randomUUID3 } from "node:crypto";
 function createResultReceipt(rudiHome, metadata) {
-  const directory = path4.join(rudiHome, "outputs", "router-results");
-  const file = path4.join(directory, `${randomUUID()}.json`);
+  const directory = path5.join(rudiHome, "outputs", "router-results");
+  const file = path5.join(directory, `${randomUUID3()}.json`);
   const record = { schemaVersion: 1, routerPid: process.pid, ...metadata };
   return {
     file,
     write(state) {
-      const temporary = `${file}.${randomUUID()}.tmp`;
+      const temporary = `${file}.${randomUUID3()}.tmp`;
       try {
-        fs3.mkdirSync(directory, { recursive: true, mode: 448 });
-        if (!fs3.lstatSync(directory).isDirectory()) return false;
-        fs3.chmodSync(directory, 448);
-        fs3.writeFileSync(temporary, JSON.stringify({
+        fs4.mkdirSync(directory, { recursive: true, mode: 448 });
+        if (!fs4.lstatSync(directory).isDirectory()) return false;
+        fs4.chmodSync(directory, 448);
+        fs4.writeFileSync(temporary, JSON.stringify({
           ...record,
           ...state,
           updatedAt: (/* @__PURE__ */ new Date()).toISOString()
         }) + "\n", { flag: "wx", mode: 384 });
-        fs3.renameSync(temporary, file);
+        fs4.renameSync(temporary, file);
         return true;
       } catch {
         return false;
       } finally {
         try {
-          fs3.unlinkSync(temporary);
+          fs4.unlinkSync(temporary);
         } catch {
         }
       }
@@ -379,9 +624,9 @@ function createResultReceipt(rudiHome, metadata) {
 }
 
 // src/router-mcp.js
-var RUDI_HOME2 = process.env.RUDI_HOME || path5.join(os2.homedir(), ".rudi");
-var RUDI_JSON_PATH = path5.join(RUDI_HOME2, "rudi.json");
-var TOOL_INDEX_PATH = path5.join(RUDI_HOME2, "cache", "tool-index.json");
+var RUDI_HOME2 = process.env.RUDI_HOME || path6.join(os2.homedir(), ".rudi");
+var RUDI_JSON_PATH = path6.join(RUDI_HOME2, "rudi.json");
+var TOOL_INDEX_PATH = path6.join(RUDI_HOME2, "cache", "tool-index.json");
 var REQUEST_TIMEOUT_MS = 3e4;
 var MAX_OUTSTANDING_REQUESTS = 128;
 var PROTOCOL_VERSION = "2024-11-05";
@@ -426,23 +671,23 @@ function hasProcessExited(proc) {
   return proc.exitCode !== null || proc.signalCode !== null;
 }
 function existingDirectory(dirPath) {
-  return typeof dirPath === "string" && fs4.existsSync(dirPath) && fs4.statSync(dirPath).isDirectory();
+  return typeof dirPath === "string" && fs5.existsSync(dirPath) && fs5.statSync(dirPath).isDirectory();
 }
 function getRudiExecutionPathEntries() {
-  const entries = [path5.join(RUDI_HOME2, "bins")];
+  const entries = [path6.join(RUDI_HOME2, "bins")];
   for (const runtimeBin of [
-    path5.join(RUDI_HOME2, "runtimes", "node", "bin"),
-    path5.join(RUDI_HOME2, "runtimes", "python", "bin")
+    path6.join(RUDI_HOME2, "runtimes", "node", "bin"),
+    path6.join(RUDI_HOME2, "runtimes", "python", "bin")
   ]) {
     if (existingDirectory(runtimeBin)) {
       entries.push(runtimeBin);
     }
   }
-  const binariesRoot = path5.join(RUDI_HOME2, "binaries");
+  const binariesRoot = path6.join(RUDI_HOME2, "binaries");
   if (existingDirectory(binariesRoot)) {
-    for (const entry of fs4.readdirSync(binariesRoot, { withFileTypes: true })) {
+    for (const entry of fs5.readdirSync(binariesRoot, { withFileTypes: true })) {
       if (entry.isDirectory()) {
-        entries.push(path5.join(binariesRoot, entry.name));
+        entries.push(path6.join(binariesRoot, entry.name));
       }
     }
   }
@@ -451,12 +696,12 @@ function getRudiExecutionPathEntries() {
 function prependRudiExecutionPath(env) {
   const seen = /* @__PURE__ */ new Set();
   const entries = [];
-  for (const entry of [...getRudiExecutionPathEntries(), ...(env.PATH || "").split(path5.delimiter)]) {
+  for (const entry of [...getRudiExecutionPathEntries(), ...(env.PATH || "").split(path6.delimiter)]) {
     if (!entry || seen.has(entry)) continue;
     seen.add(entry);
     entries.push(entry);
   }
-  env.PATH = entries.join(path5.delimiter);
+  env.PATH = entries.join(path6.delimiter);
 }
 function isProcessUsable(proc) {
   return proc && !hasProcessExited(proc) && !proc.killed;
@@ -536,7 +781,7 @@ function cleanupServerPool() {
 }
 function loadRudiConfig() {
   try {
-    const content = fs4.readFileSync(RUDI_JSON_PATH, "utf-8");
+    const content = fs5.readFileSync(RUDI_JSON_PATH, "utf-8");
     return JSON.parse(content);
   } catch (err) {
     log(`Failed to load rudi.json: ${err.message}`);
@@ -545,7 +790,7 @@ function loadRudiConfig() {
 }
 function loadToolIndex() {
   try {
-    const content = fs4.readFileSync(TOOL_INDEX_PATH, "utf-8");
+    const content = fs5.readFileSync(TOOL_INDEX_PATH, "utf-8");
     return JSON.parse(content);
   } catch {
     return null;
@@ -569,7 +814,7 @@ function spawnStackServer(stackId, stackConfig, secrets) {
     throw new Error(`Stack ${stackId} has no launch configuration`);
   }
   if (stackConfig.runtime === "binary") {
-    if (!fs4.existsSync(launch.bin)) {
+    if (!fs5.existsSync(launch.bin)) {
       throw new Error(`Binary not found for stack ${stackId}: ${launch.bin}`);
     }
   }
@@ -794,6 +1039,7 @@ async function executeStackTool({ stackId, toolName, arguments: arguments_ }) {
   }
   return response.result;
 }
+var hybrid = deviceRouter(RUDI_HOME2, discoverStackTools, executeStackTool, log);
 var dispatcher = createRouterDispatcher({
   protocolVersion: PROTOCOL_VERSION,
   serverInfo: { name: "rudi-router", version: "1.0.0" },
@@ -802,8 +1048,8 @@ var dispatcher = createRouterDispatcher({
   // even when discovery is unavailable. Hosted consumers keep the shared
   // core's fail-closed discovered-only default.
   callPolicy: "adapter-authoritative",
-  discoverStackTools,
-  executeStackTool
+  discoverStackTools: hybrid.discover,
+  executeStackTool: hybrid.call
 });
 var { handleRequest } = dispatcher;
 async function main() {

@@ -4,7 +4,7 @@
     "_archive",
     "tmp",
     "templates",
-    ".rudi",
+    "/[.]rudi(/|$)",
     "node_modules",
     ".ignored"
   ],

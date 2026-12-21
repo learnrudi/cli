@@ -15,6 +15,7 @@ test('default help visibly separates core, advanced, internal, and retired comma
   assert.equal(result.status, 0, result.stderr || result.stdout);
   assert.match(result.stdout, /CORE COMMANDS/);
   assert.match(result.stdout, /ADVANCED COMMANDS/);
+  assert.match(result.stdout, /connectors <cmd>/);
   assert.match(result.stdout, /INTERNAL COMMANDS/);
   assert.match(result.stdout, /RETIRED LEGACY COMMANDS/);
 });

@@ -634,7 +634,7 @@ async function downloadCatalogStack(pkg, dest, rawBase, localRoot, onProgress) {
     onProgress?.({ phase: "downloading", file: file.path });
   }
   if (!verified) return null;
-  const inventory = { version: 1, files: files.map(({ path: path68, size, sha256: sha2563 }) => ({ path: path68, size, sha256: sha2563 })) };
+  const inventory = { version: 1, files: files.map(({ path: path70, size, sha256: sha2563 }) => ({ path: path70, size, sha256: sha2563 })) };
   return {
     version: 1,
     fileCount: files.length,
@@ -857,9 +857,9 @@ function resolveRegistryPackageForPlatform(value, platformArch) {
   if (!pkg.delivery || !pkg.install?.source) {
     return pkg;
   }
-  const os18 = platformArch.slice(0, platformArch.lastIndexOf("-"));
+  const os19 = platformArch.slice(0, platformArch.lastIndexOf("-"));
   const platforms = pkg.install.platforms || {};
-  const platformKey = [platformArch, os18, "default"].find((key) => platforms[key]);
+  const platformKey = [platformArch, os19, "default"].find((key) => platforms[key]);
   const platform = platformKey ? platforms[platformKey] : void 0;
   const install = {
     ...pkg.install,
@@ -874,7 +874,7 @@ function resolveRegistryPackageForPlatform(value, platformArch) {
     _resolved: {
       platform,
       platformKey,
-      keysTried: [platformArch, os18, "default"]
+      keysTried: [platformArch, os19, "default"]
     }
   });
   if (install.source === "download") {
@@ -2541,17 +2541,17 @@ var require_visit = __commonJS({
     visit.BREAK = BREAK;
     visit.SKIP = SKIP;
     visit.REMOVE = REMOVE;
-    function visit_(key, node, visitor, path68) {
-      const ctrl = callVisitor(key, node, visitor, path68);
+    function visit_(key, node, visitor, path70) {
+      const ctrl = callVisitor(key, node, visitor, path70);
       if (identity.isNode(ctrl) || identity.isPair(ctrl)) {
-        replaceNode(key, path68, ctrl);
-        return visit_(key, ctrl, visitor, path68);
+        replaceNode(key, path70, ctrl);
+        return visit_(key, ctrl, visitor, path70);
       }
       if (typeof ctrl !== "symbol") {
         if (identity.isCollection(node)) {
-          path68 = Object.freeze(path68.concat(node));
+          path70 = Object.freeze(path70.concat(node));
           for (let i = 0; i < node.items.length; ++i) {
-            const ci = visit_(i, node.items[i], visitor, path68);
+            const ci = visit_(i, node.items[i], visitor, path70);
             if (typeof ci === "number")
               i = ci - 1;
             else if (ci === BREAK)
@@ -2562,13 +2562,13 @@ var require_visit = __commonJS({
             }
           }
         } else if (identity.isPair(node)) {
-          path68 = Object.freeze(path68.concat(node));
-          const ck = visit_("key", node.key, visitor, path68);
+          path70 = Object.freeze(path70.concat(node));
+          const ck = visit_("key", node.key, visitor, path70);
           if (ck === BREAK)
             return BREAK;
           else if (ck === REMOVE)
             node.key = null;
-          const cv = visit_("value", node.value, visitor, path68);
+          const cv = visit_("value", node.value, visitor, path70);
           if (cv === BREAK)
             return BREAK;
           else if (cv === REMOVE)
@@ -2589,17 +2589,17 @@ var require_visit = __commonJS({
     visitAsync.BREAK = BREAK;
     visitAsync.SKIP = SKIP;
     visitAsync.REMOVE = REMOVE;
-    async function visitAsync_(key, node, visitor, path68) {
-      const ctrl = await callVisitor(key, node, visitor, path68);
+    async function visitAsync_(key, node, visitor, path70) {
+      const ctrl = await callVisitor(key, node, visitor, path70);
       if (identity.isNode(ctrl) || identity.isPair(ctrl)) {
-        replaceNode(key, path68, ctrl);
-        return visitAsync_(key, ctrl, visitor, path68);
+        replaceNode(key, path70, ctrl);
+        return visitAsync_(key, ctrl, visitor, path70);
       }
       if (typeof ctrl !== "symbol") {
         if (identity.isCollection(node)) {
-          path68 = Object.freeze(path68.concat(node));
+          path70 = Object.freeze(path70.concat(node));
           for (let i = 0; i < node.items.length; ++i) {
-            const ci = await visitAsync_(i, node.items[i], visitor, path68);
+            const ci = await visitAsync_(i, node.items[i], visitor, path70);
             if (typeof ci === "number")
               i = ci - 1;
             else if (ci === BREAK)
@@ -2610,13 +2610,13 @@ var require_visit = __commonJS({
             }
           }
         } else if (identity.isPair(node)) {
-          path68 = Object.freeze(path68.concat(node));
-          const ck = await visitAsync_("key", node.key, visitor, path68);
+          path70 = Object.freeze(path70.concat(node));
+          const ck = await visitAsync_("key", node.key, visitor, path70);
           if (ck === BREAK)
             return BREAK;
           else if (ck === REMOVE)
             node.key = null;
-          const cv = await visitAsync_("value", node.value, visitor, path68);
+          const cv = await visitAsync_("value", node.value, visitor, path70);
           if (cv === BREAK)
             return BREAK;
           else if (cv === REMOVE)
@@ -2643,23 +2643,23 @@ var require_visit = __commonJS({
       }
       return visitor;
     }
-    function callVisitor(key, node, visitor, path68) {
+    function callVisitor(key, node, visitor, path70) {
       if (typeof visitor === "function")
-        return visitor(key, node, path68);
+        return visitor(key, node, path70);
       if (identity.isMap(node))
-        return visitor.Map?.(key, node, path68);
+        return visitor.Map?.(key, node, path70);
       if (identity.isSeq(node))
-        return visitor.Seq?.(key, node, path68);
+        return visitor.Seq?.(key, node, path70);
       if (identity.isPair(node))
-        return visitor.Pair?.(key, node, path68);
+        return visitor.Pair?.(key, node, path70);
       if (identity.isScalar(node))
-        return visitor.Scalar?.(key, node, path68);
+        return visitor.Scalar?.(key, node, path70);
       if (identity.isAlias(node))
-        return visitor.Alias?.(key, node, path68);
+        return visitor.Alias?.(key, node, path70);
       return void 0;
     }
-    function replaceNode(key, path68, node) {
-      const parent = path68[path68.length - 1];
+    function replaceNode(key, path70, node) {
+      const parent = path70[path70.length - 1];
       if (identity.isCollection(parent)) {
         parent.items[key] = node;
       } else if (identity.isPair(parent)) {
@@ -3269,10 +3269,10 @@ var require_Collection = __commonJS({
     var createNode = require_createNode();
     var identity = require_identity();
     var Node = require_Node();
-    function collectionFromPath(schema, path68, value) {
+    function collectionFromPath(schema, path70, value) {
       let v = value;
-      for (let i = path68.length - 1; i >= 0; --i) {
-        const k = path68[i];
+      for (let i = path70.length - 1; i >= 0; --i) {
+        const k = path70[i];
         if (typeof k === "number" && Number.isInteger(k) && k >= 0) {
           const a = [];
           a[k] = v;
@@ -3291,7 +3291,7 @@ var require_Collection = __commonJS({
         sourceObjects: /* @__PURE__ */ new Map()
       });
     }
-    var isEmptyPath = (path68) => path68 == null || typeof path68 === "object" && !!path68[Symbol.iterator]().next().done;
+    var isEmptyPath = (path70) => path70 == null || typeof path70 === "object" && !!path70[Symbol.iterator]().next().done;
     var Collection = class extends Node.NodeBase {
       constructor(type, schema) {
         super(type);
@@ -3321,11 +3321,11 @@ var require_Collection = __commonJS({
        * be a Pair instance or a `{ key, value }` object, which may not have a key
        * that already exists in the map.
        */
-      addIn(path68, value) {
-        if (isEmptyPath(path68))
+      addIn(path70, value) {
+        if (isEmptyPath(path70))
           this.add(value);
         else {
-          const [key, ...rest] = path68;
+          const [key, ...rest] = path70;
           const node = this.get(key, true);
           if (identity.isCollection(node))
             node.addIn(rest, value);
@@ -3339,8 +3339,8 @@ var require_Collection = __commonJS({
        * Removes a value from the collection.
        * @returns `true` if the item was found and removed.
        */
-      deleteIn(path68) {
-        const [key, ...rest] = path68;
+      deleteIn(path70) {
+        const [key, ...rest] = path70;
         if (rest.length === 0)
           return this.delete(key);
         const node = this.get(key, true);
@@ -3354,8 +3354,8 @@ var require_Collection = __commonJS({
        * scalar values from their surrounding node; to disable set `keepScalar` to
        * `true` (collections are always returned intact).
        */
-      getIn(path68, keepScalar) {
-        const [key, ...rest] = path68;
+      getIn(path70, keepScalar) {
+        const [key, ...rest] = path70;
         const node = this.get(key, true);
         if (rest.length === 0)
           return !keepScalar && identity.isScalar(node) ? node.value : node;
@@ -3373,8 +3373,8 @@ var require_Collection = __commonJS({
       /**
        * Checks if the collection includes a value with the key `key`.
        */
-      hasIn(path68) {
-        const [key, ...rest] = path68;
+      hasIn(path70) {
+        const [key, ...rest] = path70;
         if (rest.length === 0)
           return this.has(key);
         const node = this.get(key, true);
@@ -3384,8 +3384,8 @@ var require_Collection = __commonJS({
        * Sets a value in this collection. For `!!set`, `value` needs to be a
        * boolean to add/remove the item from the set.
        */
-      setIn(path68, value) {
-        const [key, ...rest] = path68;
+      setIn(path70, value) {
+        const [key, ...rest] = path70;
         if (rest.length === 0) {
           this.set(key, value);
         } else {
@@ -5900,9 +5900,9 @@ var require_Document = __commonJS({
           this.contents.add(value);
       }
       /** Adds a value to the document. */
-      addIn(path68, value) {
+      addIn(path70, value) {
         if (assertCollection(this.contents))
-          this.contents.addIn(path68, value);
+          this.contents.addIn(path70, value);
       }
       /**
        * Create a new `Alias` node, ensuring that the target `node` has the required anchor.
@@ -5977,14 +5977,14 @@ var require_Document = __commonJS({
        * Removes a value from the document.
        * @returns `true` if the item was found and removed.
        */
-      deleteIn(path68) {
-        if (Collection.isEmptyPath(path68)) {
+      deleteIn(path70) {
+        if (Collection.isEmptyPath(path70)) {
           if (this.contents == null)
             return false;
           this.contents = null;
           return true;
         }
-        return assertCollection(this.contents) ? this.contents.deleteIn(path68) : false;
+        return assertCollection(this.contents) ? this.contents.deleteIn(path70) : false;
       }
       /**
        * Returns item at `key`, or `undefined` if not found. By default unwraps
@@ -5999,10 +5999,10 @@ var require_Document = __commonJS({
        * scalar values from their surrounding node; to disable set `keepScalar` to
        * `true` (collections are always returned intact).
        */
-      getIn(path68, keepScalar) {
-        if (Collection.isEmptyPath(path68))
+      getIn(path70, keepScalar) {
+        if (Collection.isEmptyPath(path70))
           return !keepScalar && identity.isScalar(this.contents) ? this.contents.value : this.contents;
-        return identity.isCollection(this.contents) ? this.contents.getIn(path68, keepScalar) : void 0;
+        return identity.isCollection(this.contents) ? this.contents.getIn(path70, keepScalar) : void 0;
       }
       /**
        * Checks if the document includes a value with the key `key`.
@@ -6013,10 +6013,10 @@ var require_Document = __commonJS({
       /**
        * Checks if the document includes a value at `path`.
        */
-      hasIn(path68) {
-        if (Collection.isEmptyPath(path68))
+      hasIn(path70) {
+        if (Collection.isEmptyPath(path70))
           return this.contents !== void 0;
-        return identity.isCollection(this.contents) ? this.contents.hasIn(path68) : false;
+        return identity.isCollection(this.contents) ? this.contents.hasIn(path70) : false;
       }
       /**
        * Sets a value in this document. For `!!set`, `value` needs to be a
@@ -6033,13 +6033,13 @@ var require_Document = __commonJS({
        * Sets a value in this document. For `!!set`, `value` needs to be a
        * boolean to add/remove the item from the set.
        */
-      setIn(path68, value) {
-        if (Collection.isEmptyPath(path68)) {
+      setIn(path70, value) {
+        if (Collection.isEmptyPath(path70)) {
           this.contents = value;
         } else if (this.contents == null) {
-          this.contents = Collection.collectionFromPath(this.schema, Array.from(path68), value);
+          this.contents = Collection.collectionFromPath(this.schema, Array.from(path70), value);
         } else if (assertCollection(this.contents)) {
-          this.contents.setIn(path68, value);
+          this.contents.setIn(path70, value);
         }
       }
       /**
@@ -7999,9 +7999,9 @@ var require_cst_visit = __commonJS({
     visit.BREAK = BREAK;
     visit.SKIP = SKIP;
     visit.REMOVE = REMOVE;
-    visit.itemAtPath = (cst, path68) => {
+    visit.itemAtPath = (cst, path70) => {
       let item = cst;
-      for (const [field, index] of path68) {
+      for (const [field, index] of path70) {
         const tok = item?.[field];
         if (tok && "items" in tok) {
           item = tok.items[index];
@@ -8010,23 +8010,23 @@ var require_cst_visit = __commonJS({
       }
       return item;
     };
-    visit.parentCollection = (cst, path68) => {
-      const parent = visit.itemAtPath(cst, path68.slice(0, -1));
-      const field = path68[path68.length - 1][0];
+    visit.parentCollection = (cst, path70) => {
+      const parent = visit.itemAtPath(cst, path70.slice(0, -1));
+      const field = path70[path70.length - 1][0];
       const coll = parent?.[field];
       if (coll && "items" in coll)
         return coll;
       throw new Error("Parent collection not found");
     };
-    function _visit(path68, item, visitor) {
-      let ctrl = visitor(item, path68);
+    function _visit(path70, item, visitor) {
+      let ctrl = visitor(item, path70);
       if (typeof ctrl === "symbol")
         return ctrl;
       for (const field of ["key", "value"]) {
         const token = item[field];
         if (token && "items" in token) {
           for (let i = 0; i < token.items.length; ++i) {
-            const ci = _visit(Object.freeze(path68.concat([[field, i]])), token.items[i], visitor);
+            const ci = _visit(Object.freeze(path70.concat([[field, i]])), token.items[i], visitor);
             if (typeof ci === "number")
               i = ci - 1;
             else if (ci === BREAK)
@@ -8037,10 +8037,10 @@ var require_cst_visit = __commonJS({
             }
           }
           if (typeof ctrl === "function" && field === "key")
-            ctrl = ctrl(item, path68);
+            ctrl = ctrl(item, path70);
         }
       }
-      return typeof ctrl === "function" ? ctrl(item, path68) : ctrl;
+      return typeof ctrl === "function" ? ctrl(item, path70) : ctrl;
     }
     exports2.visit = visit;
   }
@@ -9342,14 +9342,14 @@ var require_parser = __commonJS({
             case "scalar":
             case "single-quoted-scalar":
             case "double-quoted-scalar": {
-              const fs64 = this.flowScalar(this.type);
+              const fs66 = this.flowScalar(this.type);
               if (atNextItem || it.value) {
-                map.items.push({ start, key: fs64, sep: [] });
+                map.items.push({ start, key: fs66, sep: [] });
                 this.onKeyLine = true;
               } else if (it.sep) {
-                this.stack.push(fs64);
+                this.stack.push(fs66);
               } else {
-                Object.assign(it, { key: fs64, sep: [] });
+                Object.assign(it, { key: fs66, sep: [] });
                 this.onKeyLine = true;
               }
               return;
@@ -9477,13 +9477,13 @@ var require_parser = __commonJS({
             case "scalar":
             case "single-quoted-scalar":
             case "double-quoted-scalar": {
-              const fs64 = this.flowScalar(this.type);
+              const fs66 = this.flowScalar(this.type);
               if (!it || it.value)
-                fc.items.push({ start: [], key: fs64, sep: [] });
+                fc.items.push({ start: [], key: fs66, sep: [] });
               else if (it.sep)
-                this.stack.push(fs64);
+                this.stack.push(fs66);
               else
-                Object.assign(it, { key: fs64, sep: [] });
+                Object.assign(it, { key: fs66, sep: [] });
               return;
             }
             case "flow-map-end":
@@ -17816,8 +17816,8 @@ var require_utils = __commonJS({
       }
       return ind;
     }
-    function removeDotSegments(path68) {
-      let input = path68;
+    function removeDotSegments(path70) {
+      let input = path70;
       const output = [];
       let nextSlash = -1;
       let len = 0;
@@ -17891,11 +17891,11 @@ var require_utils = __commonJS({
       }
       return output.join("");
     }
-    function removeDotSegmentsRelative(path68) {
-      if (path68 === "" || path68[0] === "/") {
-        return removeDotSegments(path68);
+    function removeDotSegmentsRelative(path70) {
+      if (path70 === "" || path70[0] === "/") {
+        return removeDotSegments(path70);
       }
-      const segments = path68.split("/");
+      const segments = path70.split("/");
       const last = segments.length - 1;
       const output = [];
       let trailingDirectory = false;
@@ -18258,8 +18258,8 @@ var require_schemes = __commonJS({
       }
       if (wsComponent.resourceName) {
         const queryIndex = wsComponent.resourceName.indexOf("?");
-        const path68 = queryIndex === -1 ? wsComponent.resourceName : wsComponent.resourceName.slice(0, queryIndex);
-        wsComponent.path = path68 && path68 !== "/" ? path68 : void 0;
+        const path70 = queryIndex === -1 ? wsComponent.resourceName : wsComponent.resourceName.slice(0, queryIndex);
+        wsComponent.path = path70 && path70 !== "/" ? path70 : void 0;
         wsComponent.query = queryIndex === -1 ? void 0 : wsComponent.resourceName.slice(queryIndex + 1);
         wsComponent.resourceName = void 0;
       }
@@ -21796,12 +21796,12 @@ var require_dist2 = __commonJS({
         throw new Error(`Unknown format "${name}"`);
       return f;
     };
-    function addFormats2(ajv2, list, fs64, exportName) {
+    function addFormats2(ajv2, list, fs66, exportName) {
       var _a;
       var _b;
       (_a = (_b = ajv2.opts.code).formats) !== null && _a !== void 0 ? _a : _b.formats = (0, codegen_1._)`require("ajv-formats/dist/formats").${exportName}`;
       for (const f of list)
-        ajv2.addFormat(f, fs64[f]);
+        ajv2.addFormat(f, fs66[f]);
     }
     module2.exports = exports2 = formatsPlugin;
     Object.defineProperty(exports2, "__esModule", { value: true });
@@ -21896,6 +21896,7 @@ CORE COMMANDS
   agent group <cmd>     Launch and manage cross-provider groups
 
 ADVANCED COMMANDS
+  connectors <cmd>      Sign in and manage synced Admin connectors
   auth <cmd>            Authenticate supported providers
   check <pkg>           Validate package installation state
   info <pkg>            Show package details
@@ -21945,6 +21946,15 @@ PACKAGE TYPES
 `);
 }
 function printCommandHelp(command) {
+  if (command === "connectors") {
+    console.log(`rudi connectors login | logout | list
+rudi connectors info | enable | disable <id>
+rudi connectors connect | disconnect | use <id> [account]
+Use a browser for provider setup. Never enter a key on the command line.
+Settings sync across signed-in devices. Refresh tool discovery after changes.
+Use --json for structured output.`);
+    return;
+  }
   const retired = {
     apply: "Provider transcripts remain authoritative; organization-plan execution was removed.",
     database: "Use Studio only if you still need the isolated compatibility database.",
@@ -25931,10 +25941,10 @@ function validateTaskProfile(value, binding) {
   }
   const accountRoots = trusted ? [] : [...read2, ...write, runtime];
   const account = value.provider === "claude" ? validateClaudeAccount(value.account, accountRoots) : Object.hasOwn(value, "account") ? validateCodexAccount(value.account, accountRoots, trusted) : null;
-  const profile = Object.freeze({ ...value, ...account ? { account } : {}, read_roots: Object.freeze(read2), write_roots: Object.freeze(write) });
-  assertWritableTaskRoots(profile);
-  validatedProfiles.add(profile);
-  return profile;
+  const profile2 = Object.freeze({ ...value, ...account ? { account } : {}, read_roots: Object.freeze(read2), write_roots: Object.freeze(write) });
+  assertWritableTaskRoots(profile2);
+  validatedProfiles.add(profile2);
+  return profile2;
 }
 function validateCodexAccount(value, workspaceRoots, trusted = false) {
   exactFields(value, ["id", "email", "config_directory"], "Codex account");
@@ -25950,12 +25960,12 @@ function validateCodexAccount(value, workspaceRoots, trusted = false) {
   }
   return Object.freeze({ ...value });
 }
-function assertTaskProfile(profile) {
-  if (!validatedProfiles.has(profile)) throw new Error("registered shared workspace requires a validated task profile");
+function assertTaskProfile(profile2) {
+  if (!validatedProfiles.has(profile2)) throw new Error("registered shared workspace requires a validated task profile");
 }
-function assertWritableTaskRoots(profile) {
-  if (profile.access_mode === "trusted") return;
-  const pending = [...profile.write_roots];
+function assertWritableTaskRoots(profile2) {
+  if (profile2.access_mode === "trusted") return;
+  const pending = [...profile2.write_roots];
   let visited = 0;
   while (pending.length) {
     if (++visited > 1e5) throw new Error("task writable tree exceeds preflight limit");
@@ -26135,8 +26145,8 @@ const failed = () => {
 native.on('error', failed);
 native.on('exit', failed);
 `;
-async function inspectCodexTaskSeat(binaryPath, profile, environment, { spawnImpl = import_node_child_process5.spawn } = {}) {
-  const expected = profile.account;
+async function inspectCodexTaskSeat(binaryPath, profile2, environment, { spawnImpl = import_node_child_process5.spawn } = {}) {
+  const expected = profile2.account;
   if (!expected) throw new Error("Codex account selection required");
   const account = await readNativeAccount(binaryPath, expected.config_directory, environment, spawnImpl);
   if (account?.type !== "chatgpt" || account.email !== expected.email) {
@@ -26560,12 +26570,12 @@ function semverAtLeast(actual, minimum) {
   }
   return true;
 }
-function assertPrivateAutomationHostCapabilities({ binaryPath, profile }, dependencies = {}) {
+function assertPrivateAutomationHostCapabilities({ binaryPath, profile: profile2 }, dependencies = {}) {
   const spawnSyncImpl = dependencies.spawnSyncImpl || import_node_child_process6.spawnSync;
-  if (!profile || profile.id !== PRIVATE_AUTOMATION_PROFILE_ID) {
+  if (!profile2 || profile2.id !== PRIVATE_AUTOMATION_PROFILE_ID) {
     throw new Error("private automation profile is required for capability preflight");
   }
-  if (profile.provider === "codex") {
+  if (profile2.provider === "codex") {
     const versionProbe = spawnSyncImpl(binaryPath, ["--version"], {
       encoding: "utf8",
       timeout: 5e3
@@ -26594,11 +26604,11 @@ function assertPrivateAutomationHostCapabilities({ binaryPath, profile }, depend
       "--color",
       "never",
       "-C",
-      import_node_path12.default.dirname(profile.outputSchema.path),
+      import_node_path12.default.dirname(profile2.outputSchema.path),
       "-m",
-      profile.model,
+      profile2.model,
       "--output-schema",
-      profile.outputSchema.path,
+      profile2.outputSchema.path,
       "--ephemeral",
       "--strict-config",
       "--ignore-user-config",
@@ -26651,7 +26661,7 @@ function assertPrivateAutomationHostCapabilities({ binaryPath, profile }, depend
     "--input-format",
     "text",
     "--model",
-    profile.model,
+    profile2.model,
     "--no-session-persistence",
     "--safe-mode",
     "--no-chrome",
@@ -26731,32 +26741,32 @@ function trustedCodexToolApprovalArgs(binary, args, env, cwd, spawnSyncImpl = im
 // src/agent-host/task-codex.js
 var TASK_CODEX_VERSION = "0.160.1";
 var TASK_DISABLED = getPrivateCodexDisabledFeatures().filter((feature) => !["shell_tool", "unified_exec", "code_mode_host"].includes(feature));
-function taskEnvironment(binaryPath, profile = null) {
+function taskEnvironment(binaryPath, profile2 = null) {
   const result = { PATH: `${import_node_path14.default.dirname(binaryPath)}:/usr/bin:/bin:/usr/sbin:/sbin:/usr/local/bin:/opt/homebrew/bin` };
-  if (profile?.access_mode === "trusted") result.PATH = trustedTaskPath(binaryPath);
+  if (profile2?.access_mode === "trusted") result.PATH = trustedTaskPath(binaryPath);
   for (const key of ["HOME", "USER", "LOGNAME", "LANG", "LC_ALL"]) {
     if (typeof process.env[key] === "string") result[key] = process.env[key];
   }
-  if (profile?.account) result.CODEX_HOME = profile.account.config_directory;
+  if (profile2?.account) result.CODEX_HOME = profile2.account.config_directory;
   return result;
 }
-function taskPermissionArgs(profile) {
+function taskPermissionArgs(profile2) {
   const filesystem = { ":minimal": "read" };
-  for (const root of profile.read_roots) {
-    filesystem[root] = profile.access_mode === "trusted" && profile.write_roots.some((allowed) => inside(root, allowed)) ? "write" : "read";
+  for (const root of profile2.read_roots) {
+    filesystem[root] = profile2.access_mode === "trusted" && profile2.write_roots.some((allowed) => inside(root, allowed)) ? "write" : "read";
   }
-  for (const root of profile.write_roots) filesystem[root] = "write";
-  if (profile.access_mode === "trusted") {
-    for (const root of /* @__PURE__ */ new Set([profile.working_directory, ...profile.write_roots])) {
+  for (const root of profile2.write_roots) filesystem[root] = "write";
+  if (profile2.access_mode === "trusted") {
+    for (const root of /* @__PURE__ */ new Set([profile2.working_directory, ...profile2.write_roots])) {
       for (const name of [".git", ".codex", ".agents", "AGENTS.md"]) {
         const candidate = import_node_path14.default.join(root, name);
         const target = import_node_fs12.default.existsSync(candidate) ? import_node_fs12.default.realpathSync(candidate) : candidate;
-        if (profile.write_roots.some((allowed) => inside(target, allowed))) filesystem[target] = "write";
+        if (profile2.write_roots.some((allowed) => inside(target, allowed))) filesystem[target] = "write";
       }
     }
   }
   const rules = Object.entries(filesystem).map(([key, value]) => `${JSON.stringify(key)}=${JSON.stringify(value)}`).join(",");
-  return ["-c", 'default_permissions="rudi_task"', "-c", `permissions={rudi_task={filesystem={${rules}},network={enabled=${profile.network === "enabled"}}}}`];
+  return ["-c", 'default_permissions="rudi_task"', "-c", `permissions={rudi_task={filesystem={${rules}},network={enabled=${profile2.network === "enabled"}}}}`];
 }
 function taskCodexArgs(context, { spawnSyncImpl = import_node_child_process8.spawnSync } = {}) {
   const args = ["--ask-for-approval", "never", "--no-daemon", "--enable", "code_mode_host"];
@@ -26809,23 +26819,23 @@ function taskCodexArgs(context, { spawnSyncImpl = import_node_child_process8.spa
   );
   return args;
 }
-async function assertTaskHostCapabilities({ binaryPath, profile }, { spawnSyncImpl = import_node_child_process8.spawnSync, spawnImpl } = {}) {
+async function assertTaskHostCapabilities({ binaryPath, profile: profile2 }, { spawnSyncImpl = import_node_child_process8.spawnSync, spawnImpl } = {}) {
   if (process.platform !== "darwin") throw new Error("task shared permissions currently qualified on macOS only");
-  for (let cursor = profile.working_directory; ; cursor = import_node_path14.default.dirname(cursor)) {
-    if (profile.access_mode !== "trusted" && cursor !== import_node_os5.default.homedir() && import_node_fs12.default.existsSync(import_node_path14.default.join(cursor, ".codex", "config.toml"))) {
+  for (let cursor = profile2.working_directory; ; cursor = import_node_path14.default.dirname(cursor)) {
+    if (profile2.access_mode !== "trusted" && cursor !== import_node_os5.default.homedir() && import_node_fs12.default.existsSync(import_node_path14.default.join(cursor, ".codex", "config.toml"))) {
       throw new Error("task workspace ancestor contains native config; explicit qualification required");
     }
     if (cursor === import_node_path14.default.dirname(cursor)) break;
   }
-  if (profile.access_mode !== "trusted" && import_node_fs12.default.existsSync("/etc/codex/config.toml")) throw new Error("system Codex config requires explicit task qualification");
-  const environment = taskEnvironment(binaryPath, profile);
-  const account = profile.account ? await inspectCodexTaskSeat(binaryPath, profile, environment, { spawnImpl }) : null;
+  if (profile2.access_mode !== "trusted" && import_node_fs12.default.existsSync("/etc/codex/config.toml")) throw new Error("system Codex config requires explicit task qualification");
+  const environment = taskEnvironment(binaryPath, profile2);
+  const account = profile2.account ? await inspectCodexTaskSeat(binaryPath, profile2, environment, { spawnImpl }) : null;
   const probe = (args2, input) => spawnSyncImpl(binaryPath, args2, { encoding: "utf8", input, timeout: 5e3, maxBuffer: 262144, env: environment });
   const version = probe(["--version"]);
   if (version.status !== 0 || String(version.stdout).trim() !== `codex-cli ${TASK_CODEX_VERSION}`) {
     throw new Error("native Codex version is not qualified for task permissions");
   }
-  const args = taskCodexArgs({ binaryPath, taskProfile: profile, cwd: profile.working_directory, model: profile.model }, { spawnSyncImpl });
+  const args = taskCodexArgs({ binaryPath, taskProfile: profile2, cwd: profile2.working_directory, model: profile2.model }, { spawnSyncImpl });
   const config = probe(args, "");
   if (config.error || config.status === 0 || !`${config.stdout}${config.stderr}`.includes("No prompt provided via stdin.")) {
     throw new Error("native task configuration probe failed");
@@ -26835,9 +26845,9 @@ async function assertTaskHostCapabilities({ binaryPath, profile }, { spawnSyncIm
     "sandbox",
     "-P",
     "rudi_task",
-    ...taskPermissionArgs({ ...profile, read_roots: [...profile.read_roots, helper] }),
+    ...taskPermissionArgs({ ...profile2, read_roots: [...profile2.read_roots, helper] }),
     "-C",
-    profile.working_directory,
+    profile2.working_directory,
     "--",
     helper,
     "probe",
@@ -29023,8 +29033,8 @@ function buildAntigravityPlan(options) {
 var import_node_fs17 = __toESM(require("node:fs"), 1);
 var import_node_os7 = __toESM(require("node:os"), 1);
 var import_node_path19 = __toESM(require("node:path"), 1);
-function claudeSandboxPolicy(binaryPath, profile, temporaryDirectory, homeDirectory = import_node_os7.default.homedir()) {
-  const account = profile.account;
+function claudeSandboxPolicy(binaryPath, profile2, temporaryDirectory, homeDirectory = import_node_os7.default.homedir()) {
+  const account = profile2.account;
   if (!account) throw new Error("Claude sandbox requires an explicit account");
   const read2 = [
     "/System",
@@ -29044,11 +29054,11 @@ function claudeSandboxPolicy(binaryPath, profile, temporaryDirectory, homeDirect
     account.config_directory,
     account.anthropic_directory,
     temporaryDirectory,
-    ...profile.read_roots,
-    ...profile.write_roots
+    ...profile2.read_roots,
+    ...profile2.write_roots
   ];
-  const write = [account.config_directory, account.anthropic_directory, temporaryDirectory, ...profile.write_roots];
-  if (profile.access_mode === "trusted") {
+  const write = [account.config_directory, account.anthropic_directory, temporaryDirectory, ...profile2.write_roots];
+  if (profile2.access_mode === "trusted") {
     const localRuntime = import_node_path19.default.join(homeDirectory, ".rudi");
     read2.push("/opt/homebrew", "/usr/local", import_node_path19.default.join(homeDirectory, ".local"), localRuntime);
     write.push(localRuntime);
@@ -29088,16 +29098,16 @@ var TASK_COMPLETION_SCHEMA = JSON.stringify({
   }
 });
 function taskClaudeArgs(context) {
-  const profile = context.taskProfile;
-  if (profile.access_mode === "trusted") return trustedClaudeArgs(context);
-  if (profile.network !== "disabled") throw new Error("Claude task requires disabled tool network");
-  const roots2 = [.../* @__PURE__ */ new Set([...profile.read_roots, ...profile.write_roots])];
+  const profile2 = context.taskProfile;
+  if (profile2.access_mode === "trusted") return trustedClaudeArgs(context);
+  if (profile2.network !== "disabled") throw new Error("Claude task requires disabled tool network");
+  const roots2 = [.../* @__PURE__ */ new Set([...profile2.read_roots, ...profile2.write_roots])];
   if (roots2.some((root) => /[(){}!,\\]/u.test(root))) throw new Error("Claude task root cannot be represented as a literal permission rule");
   const settings = {
     permissions: {
       defaultMode: "dontAsk",
       blockReadsOutsideWorkingDirectories: true,
-      allow: profile.write_roots.flatMap((root) => [`Write(/${root}/**)`, `Edit(/${root}/**)`])
+      allow: profile2.write_roots.flatMap((root) => [`Write(/${root}/**)`, `Edit(/${root}/**)`])
     },
     disableAllHooks: true
   };
@@ -29114,7 +29124,7 @@ function taskClaudeArgs(context) {
     context.model,
     "--safe-mode",
     "--restricted",
-    ...profile.reasoning_effort !== void 0 ? ["--effort", profile.reasoning_effort] : [],
+    ...profile2.reasoning_effort !== void 0 ? ["--effort", profile2.reasoning_effort] : [],
     "--no-chrome",
     "--disable-slash-commands",
     "--tools",
@@ -29131,8 +29141,8 @@ function taskClaudeArgs(context) {
     ...roots2.flatMap((root) => ["--add-dir", root])
   ];
 }
-function trustedClaudeArgs({ taskProfile: profile, model }) {
-  const roots2 = [.../* @__PURE__ */ new Set([...profile.read_roots, ...profile.write_roots])];
+function trustedClaudeArgs({ taskProfile: profile2, model }) {
+  const roots2 = [.../* @__PURE__ */ new Set([...profile2.read_roots, ...profile2.write_roots])];
   return [
     "--print",
     "--verbose",
@@ -29144,7 +29154,7 @@ function trustedClaudeArgs({ taskProfile: profile, model }) {
     TASK_COMPLETION_SCHEMA,
     "--model",
     model,
-    ...profile.reasoning_effort !== void 0 ? ["--effort", profile.reasoning_effort] : [],
+    ...profile2.reasoning_effort !== void 0 ? ["--effort", profile2.reasoning_effort] : [],
     "--tools",
     "default",
     "--permission-mode",
@@ -29158,7 +29168,7 @@ function trustedClaudeArgs({ taskProfile: profile, model }) {
     ...roots2.flatMap((root) => ["--add-dir", root])
   ];
 }
-function taskClaudeEnvironment(binaryPath, profile = null) {
+function taskClaudeEnvironment(binaryPath, profile2 = null) {
   const environment = {
     PATH: `${import_node_path20.default.dirname(binaryPath)}:/usr/bin:/bin:/usr/sbin:/sbin`,
     CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1",
@@ -29166,22 +29176,22 @@ function taskClaudeEnvironment(binaryPath, profile = null) {
     CLAUDE_CODE_DISABLE_AUTO_MEMORY: "1",
     CLAUDE_CODE_NO_MODEL_FALLBACK: "1"
   };
-  if (profile?.access_mode === "trusted") environment.PATH = trustedTaskPath(binaryPath);
+  if (profile2?.access_mode === "trusted") environment.PATH = trustedTaskPath(binaryPath);
   for (const key of ["HOME", "USER", "LOGNAME", "LANG", "LC_ALL"]) {
     if (typeof process.env[key] === "string") environment[key] = process.env[key];
   }
-  if (profile?.account) {
-    environment.CLAUDE_CONFIG_DIR = profile.account.config_directory;
-    environment.ANTHROPIC_CONFIG_DIR = profile.account.anthropic_directory;
+  if (profile2?.account) {
+    environment.CLAUDE_CONFIG_DIR = profile2.account.config_directory;
+    environment.ANTHROPIC_CONFIG_DIR = profile2.account.anthropic_directory;
   }
   return environment;
 }
-function inspectClaudeTaskSeat(binaryPath, { spawnSyncImpl = import_node_child_process11.spawnSync, profile = null } = {}) {
+function inspectClaudeTaskSeat(binaryPath, { spawnSyncImpl = import_node_child_process11.spawnSync, profile: profile2 = null } = {}) {
   const result = spawnSyncImpl(binaryPath, ["auth", "status"], {
     encoding: "utf8",
     timeout: 5e3,
     maxBuffer: 65536,
-    env: taskClaudeEnvironment(binaryPath, profile)
+    env: taskClaudeEnvironment(binaryPath, profile2)
   });
   let status;
   try {
@@ -29192,8 +29202,8 @@ function inspectClaudeTaskSeat(binaryPath, { spawnSyncImpl = import_node_child_p
     throw new Error("native Claude authenticated first-party seat required; run claude auth login on this host");
   }
   let account;
-  if (profile?.account) {
-    const expected = profile.account;
+  if (profile2?.account) {
+    const expected = profile2.account;
     if (status.email !== expected.email || status.orgId !== expected.organization_id || status.configDirectory !== expected.config_directory || status.projectsDirectory !== import_node_path20.default.join(expected.config_directory, "projects")) {
       throw new Error("native Claude account does not match the pinned execution profile");
     }
@@ -29888,22 +29898,22 @@ var import_node_os8 = __toESM(require("node:os"), 1);
 var import_node_path25 = __toESM(require("node:path"), 1);
 var import_node_child_process14 = require("node:child_process");
 var TASK_CLAUDE_VERSION = "2.1.294";
-function assertClaudeTaskCapabilities({ binaryPath, profile }, { spawnSyncImpl = import_node_child_process14.spawnSync, helperPathImpl = auditHelperPath } = {}) {
+function assertClaudeTaskCapabilities({ binaryPath, profile: profile2 }, { spawnSyncImpl = import_node_child_process14.spawnSync, helperPathImpl = auditHelperPath } = {}) {
   const helper = helperPathImpl();
-  if (!profile.account || profile.access_mode !== "trusted" && profile.network !== "disabled") throw new Error("Claude task requires an explicit account and disabled tool network");
+  if (!profile2.account || profile2.access_mode !== "trusted" && profile2.network !== "disabled") throw new Error("Claude task requires an explicit account and disabled tool network");
   for (const policy of [
     "/Library/Application Support/ClaudeCode/managed-settings.json",
     "/Library/Application Support/ClaudeCode/managed-settings.d",
-    import_node_path25.default.join(profile.account.config_directory, "managed-settings.json")
+    import_node_path25.default.join(profile2.account.config_directory, "managed-settings.json")
   ]) {
-    if (profile.access_mode !== "trusted" && import_node_fs21.default.existsSync(policy)) throw new Error("Managed Claude policy requires separate task qualification");
+    if (profile2.access_mode !== "trusted" && import_node_fs21.default.existsSync(policy)) throw new Error("Managed Claude policy requires separate task qualification");
   }
-  const env = taskClaudeEnvironment(binaryPath, profile);
+  const env = taskClaudeEnvironment(binaryPath, profile2);
   const version = spawnSyncImpl(binaryPath, ["--version"], { encoding: "utf8", timeout: 5e3, maxBuffer: 65536, env });
   if (version.error || version.status !== 0 || version.stdout.trim() !== `${TASK_CLAUDE_VERSION} (Claude Code)`) {
     throw new Error("Native Claude version is not qualified for task execution");
   }
-  const seat = inspectClaudeTaskSeat(binaryPath, { profile, spawnSyncImpl });
+  const seat = inspectClaudeTaskSeat(binaryPath, { profile: profile2, spawnSyncImpl });
   const temporary = import_node_fs21.default.realpathSync(import_node_fs21.default.mkdtempSync(import_node_path25.default.join(import_node_os8.default.tmpdir(), "rudi-claude-capability-")));
   try {
     const probe = import_node_path25.default.join(temporary, "audit-probe");
@@ -29911,7 +29921,7 @@ function assertClaudeTaskCapabilities({ binaryPath, profile }, { spawnSyncImpl =
     import_node_fs21.default.chmodSync(probe, 448);
     const checked = spawnSyncImpl(
       "/usr/bin/sandbox-exec",
-      ["-p", claudeSandboxPolicy(binaryPath, profile, temporary), probe, "probe", String(process.pid)],
+      ["-p", claudeSandboxPolicy(binaryPath, profile2, temporary), probe, "probe", String(process.pid)],
       { encoding: "utf8", timeout: 5e3, maxBuffer: 65536, env }
     );
     if (checked.error || checked.status !== 0 || checked.stdout.trim() !== '{"audit_session_escape_denied":true,"supervisor_signal_denied":true}') {
@@ -29924,9 +29934,9 @@ function assertClaudeTaskCapabilities({ binaryPath, profile }, { spawnSyncImpl =
 }
 
 // src/agent-host/task-provider.js
-function assertTaskProviderQualified(profile) {
-  assertTaskProfile(profile);
-  if (!["codex", "claude"].includes(profile.provider)) throw new Error("unsupported task provider");
+function assertTaskProviderQualified(profile2) {
+  assertTaskProfile(profile2);
+  if (!["codex", "claude"].includes(profile2.provider)) throw new Error("unsupported task provider");
 }
 function assertTaskHostCapabilities2(context, dependencies) {
   assertTaskProviderQualified(context.profile);
@@ -30083,14 +30093,14 @@ function readAgentTask(reference, environment = process.env) {
   canonicalDirectory(request.working_directory, "task working directory");
   const instructions = readTaskReference(request.instructions, "task instructions");
   if (!instructions.trim()) throw new Error("empty instructions");
-  const profile = validateTaskProfile(parseTaskJson(readTaskReference(request.execution_profile, "execution profile")), request);
-  const nativeBinary = pinnedNative(environment, profile.provider);
-  if (profile.timeout_ms === 0 !== (request.timeout_seconds === 0) || request.timeout_seconds !== 0 && profile.timeout_ms > (request.timeout_seconds - 20) * 1e3) throw new Error("native timeout must leave 20 seconds for bridge shutdown");
+  const profile2 = validateTaskProfile(parseTaskJson(readTaskReference(request.execution_profile, "execution profile")), request);
+  const nativeBinary = pinnedNative(environment, profile2.provider);
+  if (profile2.timeout_ms === 0 !== (request.timeout_seconds === 0) || request.timeout_seconds !== 0 && profile2.timeout_ms > (request.timeout_seconds - 20) * 1e3) throw new Error("native timeout must leave 20 seconds for bridge shutdown");
   if (inside(request.outputs.runtime, request.working_directory) || inside(request.working_directory, request.outputs.runtime)) throw new Error("task runtime and workspace overlap");
   for (const control of [reference.path, request.instructions.path, request.execution_profile.path]) {
-    if (profile.access_mode !== "trusted" && profile.write_roots.some((root) => inside(control, root))) throw new Error("task control references cannot be writable outputs");
+    if (profile2.access_mode !== "trusted" && profile2.write_roots.some((root) => inside(control, root))) throw new Error("task control references cannot be writable outputs");
   }
-  return { request, profile, instructions, nativeBinary };
+  return { request, profile: profile2, instructions, nativeBinary };
 }
 function computeBinding(environment) {
   const job = environment.RUDI_COMPUTE_JOB_ID;
@@ -34056,11 +34066,11 @@ async function runStack(id, options = {}) {
   const startTime = Date.now();
   const packagePath = getPackagePath(id);
   const manifestPath = import_path10.default.join(packagePath, "manifest.json");
-  const { default: fs64 } = await import("fs");
-  if (!fs64.existsSync(manifestPath)) {
+  const { default: fs66 } = await import("fs");
+  if (!fs66.existsSync(manifestPath)) {
     throw new Error(`Stack manifest not found: ${id}`);
   }
-  const manifest = JSON.parse(fs64.readFileSync(manifestPath, "utf-8"));
+  const manifest = JSON.parse(fs66.readFileSync(manifestPath, "utf-8"));
   const { command, args } = resolveCommandFromManifest(manifest, packagePath);
   const secrets = await getSecrets(manifest.requires?.secrets || [], id);
   const runEnv = buildStackRunEnv({
@@ -37374,9 +37384,327 @@ function checkIfRunning(stackName, options = {}) {
   }
 }
 
+// src/commands/connectors.js
+var import_node_fs31 = __toESM(require("node:fs"), 1);
+var import_node_os9 = __toESM(require("node:os"), 1);
+var import_node_path33 = __toESM(require("node:path"), 1);
+
+// src/connectors/client.js
+var import_node_crypto11 = require("node:crypto");
+var RESOURCE = "https://router.learnrudi.com/mcp";
+var API = RESOURCE + "/connectors";
+var protocol = "2025-11-25";
+var namePattern = /^[a-z0-9-]+\.[A-Za-z0-9_-]+$/;
+async function readReply(response) {
+  if (response.status === 401) throw new Error("Sign in using rudi connectors login.");
+  if (response.status === 403) throw new Error("Connector access denied.");
+  if (response.status === 429) throw new Error("Connector quota reached.");
+  if (!response.ok) throw new Error("Connector unavailable. Check your connection and setup.");
+  if (response.status === 202 || response.status === 204) return null;
+  const chunks = [];
+  let bytes = 0;
+  for await (const chunk of response.body) {
+    bytes += chunk.length;
+    if (bytes > 2 * 1024 * 1024) throw new Error("Connector response too large.");
+    chunks.push(chunk);
+  }
+  const value = Buffer.concat(chunks).toString("utf8");
+  const stream = response.headers.get("content-type")?.startsWith("text/event-stream");
+  const payload = stream ? value.split(/\r?\n/).filter((line) => line.startsWith("data:")).map((line) => line.slice(5)).join("\n") : value;
+  try {
+    return JSON.parse(payload);
+  } catch {
+    throw new Error("Invalid connector response.");
+  }
+}
+function createConnectorClient(token, transport = fetch) {
+  async function request(url, body, timeout = 6e3) {
+    const access5 = await token();
+    if (!access5) throw new Error("Use rudi connectors login.");
+    const headers = {
+      authorization: "Bearer " + access5,
+      accept: "application/json, text/event-stream",
+      "content-type": "application/json",
+      "mcp-protocol-version": protocol
+    };
+    let response;
+    try {
+      response = await transport(url, {
+        method: body ? "POST" : "GET",
+        redirect: "error",
+        headers,
+        body: body && JSON.stringify(body),
+        signal: AbortSignal.timeout(timeout)
+      });
+    } catch {
+      throw new Error("Admin unavailable. The outcome of a submitted request may be uncertain.");
+    }
+    return readReply(response);
+  }
+  async function rpc(method, params) {
+    const id = (0, import_node_crypto11.randomUUID)();
+    const result = await request(
+      RESOURCE,
+      { jsonrpc: "2.0", id, method, params },
+      method === "tools/call" ? 28e3 : 6e3
+    );
+    if (result?.id !== id || result.jsonrpc !== "2.0" || result.error || !result.result) {
+      throw new Error("Remote tool unavailable. Check access and connector status.");
+    }
+    return result.result;
+  }
+  async function initialize2() {
+    const reply = await rpc("initialize", {
+      protocolVersion: protocol,
+      capabilities: {},
+      clientInfo: { name: "rudi-connectors", version: "1.0.0" }
+    });
+    if (reply.protocolVersion !== protocol || !reply.capabilities?.tools)
+      throw new Error("Unsupported connector gateway.");
+    await request(RESOURCE, { jsonrpc: "2.0", method: "notifications/initialized" });
+  }
+  return {
+    async catalog() {
+      const data = await request(API);
+      if (!Array.isArray(data?.connectors) || data.connectors.some(
+        (c) => !/^[a-z0-9-]+$/.test(c.id) || !Array.isArray(c.tools) || c.tools.some((n) => !namePattern.test(n)) || typeof c.enabled !== "boolean" || typeof c.ready !== "boolean"
+      ))
+        throw new Error("Invalid connector catalog.");
+      return data.connectors;
+    },
+    change: (action, id, account, extra = {}) => request(API, { action, id, account, ...extra }, 2e4),
+    async list() {
+      await initialize2();
+      const result = await rpc("tools/list", {});
+      if (!Array.isArray(result.tools) || result.nextCursor || result.tools.some(
+        (t) => !namePattern.test(t.name) || t.inputSchema?.type !== "object" || typeof t.description !== "string"
+      )) {
+        throw new Error("Invalid remote tool list.");
+      }
+      return result.tools;
+    },
+    async call(name, args) {
+      await initialize2();
+      const result = await rpc("tools/call", { name, arguments: args });
+      if (!Array.isArray(result.content)) throw new Error("Invalid tool result.");
+      return result;
+    }
+  };
+}
+
+// src/connectors/session.js
+var import_node_fs30 = __toESM(require("node:fs"), 1);
+var import_node_path32 = __toESM(require("node:path"), 1);
+var import_node_crypto12 = require("node:crypto");
+function deviceSession(home) {
+  const dir = import_node_path32.default.join(home, "state", "connectors");
+  const file = import_node_path32.default.join(dir, "session.json");
+  function read2() {
+    try {
+      const stat = import_node_fs30.default.lstatSync(file);
+      if (!stat.isFile() || stat.mode & 63 || stat.uid !== process.getuid?.() || stat.size > 262144 || import_node_fs30.default.realpathSync(file) !== file)
+        throw new Error();
+      const data = JSON.parse(import_node_fs30.default.readFileSync(file, "utf8"));
+      if (!Array.isArray(data.reserved) || typeof data.access !== "string" || !Number.isSafeInteger(data.expires))
+        throw new Error();
+      return data;
+    } catch (err) {
+      if (err.code === "ENOENT") return null;
+      throw new Error("Invalid private connector session. Sign in again.");
+    }
+  }
+  function save(data) {
+    import_node_fs30.default.mkdirSync(dir, { recursive: true, mode: 448 });
+    if (import_node_fs30.default.realpathSync(dir) !== dir || import_node_fs30.default.statSync(dir).mode & 63)
+      throw new Error("Connector directory must be private.");
+    const tmp = import_node_path32.default.join(dir, (0, import_node_crypto12.randomUUID)());
+    import_node_fs30.default.writeFileSync(tmp, JSON.stringify(data), { mode: 384, flag: "wx" });
+    import_node_fs30.default.renameSync(tmp, file);
+  }
+  return {
+    read: read2,
+    save,
+    logout: () => import_node_fs30.default.rmSync(file, { force: true }),
+    token() {
+      const data = read2();
+      if (!data || data.expires <= Date.now())
+        throw new Error("Use rudi connectors login to renew your session.");
+      return data.access;
+    }
+  };
+}
+
+// src/connectors/login.js
+var import_node_http = require("node:http");
+var import_node_crypto13 = require("node:crypto");
+var import_node_child_process19 = require("node:child_process");
+var import_node_util3 = require("node:util");
+var callback = "http://127.0.0.1:53683/callback";
+async function openBrowser(url) {
+  const command = process.platform === "darwin" ? "open" : "xdg-open";
+  try {
+    await (0, import_node_util3.promisify)(import_node_child_process19.execFile)(command, [url], { timeout: 1e4 });
+  } catch {
+    throw new Error("Could not open your browser. Use a desktop session.");
+  }
+}
+async function profile() {
+  const response = await fetch(API + "/profile", { redirect: "error", signal: AbortSignal.timeout(8e3) });
+  if (!response.ok) throw new Error("RUDI connector login is unavailable.");
+  const data = await response.json();
+  if (!/^https:\/\/[a-z0-9.-]+\/?$/.test(data.issuer) || !/^[a-zA-Z0-9_-]{1,128}$/.test(data.cliClientId) || !/^org_[A-Za-z0-9]+$/.test(data.organization)) {
+    throw new Error("Invalid RUDI sign-in profile.");
+  }
+  const discovery = await fetch(new URL("/.well-known/openid-configuration", data.issuer), {
+    redirect: "error",
+    signal: AbortSignal.timeout(8e3)
+  });
+  const metadata = await discovery.json();
+  if (!discovery.ok || new URL(metadata.issuer).href !== new URL(data.issuer).href || !metadata.code_challenge_methods_supported?.includes("S256"))
+    throw new Error("RUDI sign-in requires PKCE.");
+  return data;
+}
+function receiveCode(state, url) {
+  return new Promise((resolve4, reject) => {
+    const server = (0, import_node_http.createServer)((req, res) => {
+      const query = new URL(req.url, callback);
+      if (req.method !== "GET" || req.headers.host !== "127.0.0.1:53683" || query.pathname !== "/callback" || query.searchParams.get("state") !== state) {
+        res.writeHead(400).end();
+        return;
+      }
+      const code = query.searchParams.get("code");
+      res.writeHead(200, {
+        "content-type": "text/plain",
+        "cache-control": "no-store",
+        "referrer-policy": "no-referrer"
+      });
+      res.end("Return to the RUDI CLI to check sign-in.");
+      finish(code);
+    });
+    function finish(code) {
+      clearTimeout(timer);
+      server.close();
+      server.closeAllConnections();
+      if (code) resolve4(code);
+      else reject(new Error("Sign-in cancelled, unavailable or expired."));
+    }
+    const timer = setTimeout(() => finish(null), 18e4);
+    server.on("error", () => finish(null));
+    server.listen(53683, "127.0.0.1", () => openBrowser(url).catch(() => finish(null)));
+  });
+}
+async function login(session) {
+  const { issuer, cliClientId, organization } = await profile();
+  const verifier = (0, import_node_crypto13.randomBytes)(48).toString("base64url");
+  const state = (0, import_node_crypto13.randomBytes)(32).toString("base64url");
+  const url = new URL("/authorize", issuer);
+  const common = { client_id: cliClientId, resource: RESOURCE, redirect_uri: callback };
+  url.search = new URLSearchParams({
+    ...common,
+    response_type: "code",
+    organization,
+    audience: RESOURCE,
+    scope: "mcp:tools connectors:run connectors:manage",
+    state,
+    code_challenge_method: "S256",
+    code_challenge: (0, import_node_crypto13.createHash)("sha256").update(verifier).digest("base64url")
+  });
+  const code = await receiveCode(state, url.href);
+  const response = await fetch(new URL("/oauth/token", issuer), {
+    method: "POST",
+    redirect: "error",
+    body: new URLSearchParams({
+      ...common,
+      code,
+      code_verifier: verifier,
+      grant_type: "authorization_code"
+    }),
+    signal: AbortSignal.timeout(1e4)
+  });
+  if (!response.ok) throw new Error("RUDI sign-in failed.");
+  const { access_token: access5, expires_in: seconds } = await response.json();
+  if (typeof access5 !== "string" || !Number.isSafeInteger(seconds) || seconds < 1 || seconds > 3600)
+    throw new Error("Invalid RUDI session.");
+  const catalog = await createConnectorClient(() => access5).catalog();
+  session.save({
+    access: access5,
+    expires: Date.now() + seconds * 1e3,
+    reserved: catalog.filter((c) => c.enabled || c.revision > 0).flatMap((c) => c.tools)
+  });
+}
+
+// src/commands/connectors.js
+function display(data, json) {
+  if (json) console.log(JSON.stringify(data));
+  else if (Array.isArray(data))
+    console.table(
+      data.map(({ id, enabled, ready, account, auth }) => ({
+        connector: id,
+        location: "Admin",
+        status: !ready ? "Setup needed" : enabled ? "Enabled" : "Disabled",
+        account: account || "\u2014",
+        auth
+      }))
+    );
+  else console.log(data);
+}
+async function cmdConnectors(args, flags) {
+  const [action = "list", id, account] = args;
+  if (Object.keys(flags).some((key) => key !== "json") || args.length > 3 || !["login", "logout", "list", "info", "enable", "disable", "connect", "disconnect", "use"].includes(
+    action
+  ) || (["login", "logout", "list"].includes(action) ? id !== void 0 : !/^[a-z0-9-]+$/.test(id || "")) || account !== void 0 && !/^[a-zA-Z0-9_-]{1,32}$/.test(account) || action === "use" && !account) {
+    throw new Error("See rudi connectors --help. Never supply credentials as arguments.");
+  }
+  const home = process.env.RUDI_HOME || import_node_path33.default.join(import_node_os9.default.homedir(), ".rudi");
+  const session = deviceSession(home);
+  if (action === "login" || action === "logout") {
+    if (action === "login") await login(session);
+    else session.logout();
+    return display({ signedIn: action === "login", restartRouter: true }, flags.json);
+  }
+  const access5 = session.token();
+  const client = createConnectorClient(() => access5);
+  const catalog = await client.catalog();
+  if (action === "list") {
+    display(catalog, flags.json);
+    if (!flags.json) {
+      try {
+        const { stacks } = JSON.parse(import_node_fs31.default.readFileSync(import_node_path33.default.join(home, "rudi.json"), "utf8"));
+        const local = Object.keys(stacks ?? {}).filter((id2) => stacks[id2]?.installed).map((id2) => id2.replace(/^stack:/, "")).sort();
+        console.log("Local installations (device only)\n" + (local.join(", ") || "None"));
+      } catch {
+        console.log("Check local installations with rudi list stacks.");
+      }
+    }
+    return;
+  }
+  const entry = catalog.find((c) => c.id === id);
+  if (!entry) throw new Error("Connector unavailable for this account.");
+  if (action === "info") return display(entry, flags.json);
+  if (action === "connect") {
+    if (entry.auth === "managed") throw new Error("This connector needs no setup. Use enable.");
+    await openBrowser(
+      API + "/app?setup=" + encodeURIComponent(id) + "&alias=" + encodeURIComponent(account || "default")
+    );
+    return display(
+      { action: "Complete setup in your browser, then check rudi connectors list." },
+      flags.json
+    );
+  }
+  const result = await client.change(action, id, account || entry.account || "default", {
+    revision: entry.revision
+  });
+  if (action === "enable" || action === "disable") {
+    const current = session.read();
+    if (current?.access === access5)
+      session.save({ ...current, reserved: [.../* @__PURE__ */ new Set([...current.reserved, ...entry.tools])] });
+  }
+  display(result, flags.json);
+}
+
 // src/commands/auth.js
-var fs51 = __toESM(require("fs/promises"), 1);
-var path53 = __toESM(require("path"), 1);
+var fs53 = __toESM(require("fs/promises"), 1);
+var path55 = __toESM(require("path"), 1);
 var import_child_process8 = require("child_process");
 init_src4();
 init_src3();
@@ -37408,31 +37736,31 @@ function isPortAvailable(port) {
 }
 async function detectRuntime2(stackPath) {
   const layouts = [
-    { runtime: "node", runtimePath: path53.join(stackPath, "node") },
+    { runtime: "node", runtimePath: path55.join(stackPath, "node") },
     { runtime: "node", runtimePath: stackPath },
-    { runtime: "python", runtimePath: path53.join(stackPath, "python") },
+    { runtime: "python", runtimePath: path55.join(stackPath, "python") },
     { runtime: "python", runtimePath: stackPath }
   ];
   for (const { runtime, runtimePath } of layouts) {
     try {
-      await fs51.access(runtimePath);
+      await fs53.access(runtimePath);
       if (runtime === "node") {
-        const authTs = path53.join(runtimePath, "src", "auth.ts");
-        const authJs = path53.join(runtimePath, "dist", "auth.js");
+        const authTs = path55.join(runtimePath, "src", "auth.ts");
+        const authJs = path55.join(runtimePath, "dist", "auth.js");
         try {
-          await fs51.access(authTs);
+          await fs53.access(authTs);
           return { runtime: "node", authScript: authTs, useTsx: true };
         } catch {
           try {
-            await fs51.access(authJs);
+            await fs53.access(authJs);
             return { runtime: "node", authScript: authJs, useTsx: false };
           } catch {
           }
         }
       } else if (runtime === "python") {
-        const authPy = path53.join(runtimePath, "src", "auth.py");
+        const authPy = path55.join(runtimePath, "src", "auth.py");
         try {
-          await fs51.access(authPy);
+          await fs53.access(authPy);
           return { runtime: "python", authScript: authPy, useTsx: false };
         } catch {
         }
@@ -37547,7 +37875,7 @@ function runAuthSubprocess(plan, options = {}) {
 function getTempAuthScriptPath(authScript, useTsx) {
   const safeAuthScript = requireSubprocessArg(authScript, "auth script path");
   const tempExt = useTsx ? ".ts" : ".mjs";
-  return path53.join(path53.dirname(safeAuthScript), `auth-temp${tempExt}`);
+  return path55.join(path55.dirname(safeAuthScript), `auth-temp${tempExt}`);
 }
 async function cmdAuth(args, flags) {
   const stackId = args[0];
@@ -37572,7 +37900,7 @@ Installed stacks:`);
       process.exit(1);
     }
     const stackPath = stack.path;
-    if (stack.id !== "stack:" + path53.basename(stackPath)) {
+    if (stack.id !== "stack:" + path55.basename(stackPath)) {
       throw new Error("Stack ID does not match its installation directory");
     }
     const authInfo = await detectRuntime2(stackPath);
@@ -37591,14 +37919,14 @@ Installed stacks:`);
     const port = await findAvailablePort(3456);
     console.log(`Using port: ${port}`);
     console.log("");
-    const cwd = path53.dirname(authInfo.authScript);
+    const cwd = path55.dirname(authInfo.authScript);
     if (authInfo.runtime === "node") {
-      const distAuth = path53.join(cwd, "..", "dist", "auth.js");
+      const distAuth = path55.join(cwd, "..", "dist", "auth.js");
       let useBuiltInPort = false;
       let tempAuthScript = null;
       try {
-        await fs51.access(distAuth);
-        const distContent = await fs51.readFile(distAuth, "utf-8");
+        await fs53.access(distAuth);
+        const distContent = await fs53.readFile(distAuth, "utf-8");
         if (distContent.includes("findAvailablePort")) {
           console.log("Using compiled authentication script...");
           useBuiltInPort = true;
@@ -37606,10 +37934,10 @@ Installed stacks:`);
       } catch {
       }
       if (!useBuiltInPort) {
-        const authContent = await fs51.readFile(authInfo.authScript, "utf-8");
+        const authContent = await fs53.readFile(authInfo.authScript, "utf-8");
         tempAuthScript = getTempAuthScriptPath(authInfo.authScript, authInfo.useTsx);
         const modifiedContent = authContent.replace(/localhost:3456/g, `localhost:${port}`).replace(/server\.listen\(3456/g, `server.listen(${port}`);
-        await fs51.writeFile(tempAuthScript, modifiedContent);
+        await fs53.writeFile(tempAuthScript, modifiedContent);
       }
       console.log("Starting OAuth flow...");
       console.log("");
@@ -37626,12 +37954,12 @@ Installed stacks:`);
           env: authEnv
         });
         if (tempAuthScript) {
-          await fs51.unlink(tempAuthScript);
+          await fs53.unlink(tempAuthScript);
         }
       } catch (error) {
         if (tempAuthScript) {
           try {
-            await fs51.unlink(tempAuthScript);
+            await fs53.unlink(tempAuthScript);
           } catch {
           }
         }
@@ -37667,22 +37995,22 @@ Installed stacks:`);
 }
 
 // src/commands/mcp.js
-var fs52 = __toESM(require("fs"), 1);
-var path54 = __toESM(require("path"), 1);
+var fs54 = __toESM(require("fs"), 1);
+var path56 = __toESM(require("path"), 1);
 var import_child_process9 = require("child_process");
 init_src();
 init_src3();
 function getBundledRuntime(runtime) {
   const platform = process.platform;
   if (runtime === "node") {
-    const nodePath = platform === "win32" ? path54.join(PATHS.runtimes, "node", "node.exe") : path54.join(PATHS.runtimes, "node", "bin", "node");
-    if (fs52.existsSync(nodePath)) {
+    const nodePath = platform === "win32" ? path56.join(PATHS.runtimes, "node", "node.exe") : path56.join(PATHS.runtimes, "node", "bin", "node");
+    if (fs54.existsSync(nodePath)) {
       return nodePath;
     }
   }
   if (runtime === "python") {
-    const pythonPath = platform === "win32" ? path54.join(PATHS.runtimes, "python", "python.exe") : path54.join(PATHS.runtimes, "python", "bin", "python3");
-    if (fs52.existsSync(pythonPath)) {
+    const pythonPath = platform === "win32" ? path56.join(PATHS.runtimes, "python", "python.exe") : path56.join(PATHS.runtimes, "python", "bin", "python3");
+    if (fs54.existsSync(pythonPath)) {
       return pythonPath;
     }
   }
@@ -37690,18 +38018,18 @@ function getBundledRuntime(runtime) {
 }
 function getBundledNpx() {
   const platform = process.platform;
-  const npxPath = platform === "win32" ? path54.join(PATHS.runtimes, "node", "npx.cmd") : path54.join(PATHS.runtimes, "node", "bin", "npx");
-  if (fs52.existsSync(npxPath)) {
+  const npxPath = platform === "win32" ? path56.join(PATHS.runtimes, "node", "npx.cmd") : path56.join(PATHS.runtimes, "node", "bin", "npx");
+  if (fs54.existsSync(npxPath)) {
     return npxPath;
   }
   return null;
 }
 function loadManifest2(stackPath) {
-  const manifestPath = path54.join(stackPath, "manifest.json");
-  if (!fs52.existsSync(manifestPath)) {
+  const manifestPath = path56.join(stackPath, "manifest.json");
+  if (!fs54.existsSync(manifestPath)) {
     return null;
   }
-  return JSON.parse(fs52.readFileSync(manifestPath, "utf-8"));
+  return JSON.parse(fs54.readFileSync(manifestPath, "utf-8"));
 }
 function getRequiredSecrets(manifest) {
   const secrets = manifest?.requires?.secrets || manifest?.secrets || [];
@@ -37734,8 +38062,8 @@ async function cmdMcp(args, flags) {
     console.error("Example: rudi mcp slack");
     process.exit(1);
   }
-  const stackPath = path54.join(PATHS.stacks, stackName);
-  if (!fs52.existsSync(stackPath)) {
+  const stackPath = path56.join(PATHS.stacks, stackName);
+  if (!fs54.existsSync(stackPath)) {
     console.error(`Stack not found: ${stackName}`);
     console.error(`Expected at: ${stackPath}`);
     console.error("");
@@ -37784,22 +38112,22 @@ async function cmdMcp(args, flags) {
       }
       return part;
     }
-    if (part.startsWith("./") || part.startsWith("../") || !path54.isAbsolute(part)) {
-      const resolved = path54.join(stackPath, part);
-      if (fs52.existsSync(resolved)) {
+    if (part.startsWith("./") || part.startsWith("../") || !path56.isAbsolute(part)) {
+      const resolved = path56.join(stackPath, part);
+      if (fs54.existsSync(resolved)) {
         return resolved;
       }
     }
     return part;
   });
   const [cmd, ...cmdArgs] = resolvedCommand;
-  const bundledNodeBin = path54.join(PATHS.runtimes, "node", "bin");
-  const bundledPythonBin = path54.join(PATHS.runtimes, "python", "bin");
-  if (fs52.existsSync(bundledNodeBin) || fs52.existsSync(bundledPythonBin)) {
+  const bundledNodeBin = path56.join(PATHS.runtimes, "node", "bin");
+  const bundledPythonBin = path56.join(PATHS.runtimes, "python", "bin");
+  if (fs54.existsSync(bundledNodeBin) || fs54.existsSync(bundledPythonBin)) {
     const runtimePaths = [];
-    if (fs52.existsSync(bundledNodeBin)) runtimePaths.push(bundledNodeBin);
-    if (fs52.existsSync(bundledPythonBin)) runtimePaths.push(bundledPythonBin);
-    env.PATH = runtimePaths.join(path54.delimiter) + path54.delimiter + (env.PATH || "");
+    if (fs54.existsSync(bundledNodeBin)) runtimePaths.push(bundledNodeBin);
+    if (fs54.existsSync(bundledPythonBin)) runtimePaths.push(bundledPythonBin);
+    env.PATH = runtimePaths.join(path56.delimiter) + path56.delimiter + (env.PATH || "");
   }
   if (flags.debug) {
     console.error(`[rudi mcp] Stack: ${stackName}`);
@@ -37829,47 +38157,47 @@ async function cmdMcp(args, flags) {
 }
 
 // src/commands/integrate.js
-var fs53 = __toESM(require("fs"), 1);
-var path55 = __toESM(require("path"), 1);
+var fs55 = __toESM(require("fs"), 1);
+var path57 = __toESM(require("path"), 1);
 var import_os6 = __toESM(require("os"), 1);
 init_src();
 var HOME2 = import_os6.default.homedir();
-var ROUTER_SHIM_PATH = path55.join(PATHS.bins, "rudi-router");
-var LEGACY_ROUTER_SHIM_PATH = path55.join(PATHS.home, "shims", "rudi-router");
+var ROUTER_SHIM_PATH = path57.join(PATHS.bins, "rudi-router");
+var LEGACY_ROUTER_SHIM_PATH = path57.join(PATHS.home, "shims", "rudi-router");
 function checkRouterShim() {
-  if (fs53.existsSync(ROUTER_SHIM_PATH)) return ROUTER_SHIM_PATH;
-  if (fs53.existsSync(LEGACY_ROUTER_SHIM_PATH)) return LEGACY_ROUTER_SHIM_PATH;
+  if (fs55.existsSync(ROUTER_SHIM_PATH)) return ROUTER_SHIM_PATH;
+  if (fs55.existsSync(LEGACY_ROUTER_SHIM_PATH)) return LEGACY_ROUTER_SHIM_PATH;
   throw new Error(
     `Router shim not found at ${ROUTER_SHIM_PATH}
 Run: rudi shims rebuild`
   );
 }
 function backupConfig(configPath) {
-  if (!fs53.existsSync(configPath)) return null;
+  if (!fs55.existsSync(configPath)) return null;
   const backupPath = configPath + ".backup." + Date.now();
-  fs53.copyFileSync(configPath, backupPath);
+  fs55.copyFileSync(configPath, backupPath);
   return backupPath;
 }
 function readJsonConfig(configPath) {
-  if (!fs53.existsSync(configPath)) {
+  if (!fs55.existsSync(configPath)) {
     return {};
   }
   try {
-    return JSON.parse(fs53.readFileSync(configPath, "utf-8"));
+    return JSON.parse(fs55.readFileSync(configPath, "utf-8"));
   } catch {
     return {};
   }
 }
 function writeJsonConfig(configPath, config) {
-  const dir = path55.dirname(configPath);
-  if (!fs53.existsSync(dir)) {
-    fs53.mkdirSync(dir, { recursive: true });
+  const dir = path57.dirname(configPath);
+  if (!fs55.existsSync(dir)) {
+    fs55.mkdirSync(dir, { recursive: true });
   }
-  fs53.writeFileSync(configPath, JSON.stringify(config, null, 2));
+  fs55.writeFileSync(configPath, JSON.stringify(config, null, 2));
 }
 function getAgentTargetPath(agentConfig) {
   const configPath = findAgentConfig(agentConfig);
-  return configPath || path55.join(HOME2, agentConfig.paths[process.platform]?.[0] || agentConfig.paths.darwin[0]);
+  return configPath || path57.join(HOME2, agentConfig.paths[process.platform]?.[0] || agentConfig.paths.darwin[0]);
 }
 function tomlString(value) {
   return `"${String(value).replaceAll("\\", "\\\\").replaceAll('"', '\\"')}"`;
@@ -37908,9 +38236,9 @@ function buildCodexRouterTomlBlock(routerPath) {
   ].join("\n");
 }
 function patchCodexTomlRouter(content, routerPath, options = {}) {
-  const rudiMcpShimPath = options.rudiMcpShimPath || path55.join(PATHS.bins, "rudi-mcp");
-  const legacyMcpShimPath = options.legacyMcpShimPath || path55.join(PATHS.home, "shims", "rudi-mcp");
-  const rudiStacksPath = options.rudiStacksPath || path55.join(PATHS.home, "stacks");
+  const rudiMcpShimPath = options.rudiMcpShimPath || path57.join(PATHS.bins, "rudi-mcp");
+  const legacyMcpShimPath = options.legacyMcpShimPath || path57.join(PATHS.home, "shims", "rudi-mcp");
+  const rudiStacksPath = options.rudiStacksPath || path57.join(PATHS.home, "stacks");
   const blocks = splitTomlBlocks(content || "");
   const removedEntries = [];
   const removedServers = /* @__PURE__ */ new Set();
@@ -37971,23 +38299,23 @@ async function integrateCodexAgent(agentConfig, targetPath, flags) {
 ${agentConfig.name}:`);
   console.log(`  Config: ${targetPath}`);
   const routerPath = checkRouterShim();
-  const existing = fs53.existsSync(targetPath) ? fs53.readFileSync(targetPath, "utf-8") : "";
+  const existing = fs55.existsSync(targetPath) ? fs55.readFileSync(targetPath, "utf-8") : "";
   const result = patchCodexTomlRouter(existing, routerPath);
   if (result.removed.length > 0) {
     console.log(`  Removed old entries: ${result.removed.join(", ")}`);
   }
   if (result.action !== "none" || result.removed.length > 0) {
-    const dir = path55.dirname(targetPath);
-    if (!fs53.existsSync(dir)) {
-      fs53.mkdirSync(dir, { recursive: true });
+    const dir = path57.dirname(targetPath);
+    if (!fs55.existsSync(dir)) {
+      fs55.mkdirSync(dir, { recursive: true });
     }
-    if (fs53.existsSync(targetPath)) {
+    if (fs55.existsSync(targetPath)) {
       const backup = backupConfig(targetPath);
       if (backup && flags.verbose) {
         console.log(`  Backup: ${backup}`);
       }
     }
-    fs53.writeFileSync(targetPath, result.content);
+    fs55.writeFileSync(targetPath, result.content);
     if (result.action !== "none") {
       console.log(`  ${result.action === "added" ? "\u2713 Added" : "\u2713 Updated"} rudi router`);
     }
@@ -38010,7 +38338,7 @@ ${agentConfig.name}:`);
   console.log(`  Config: ${targetPath}`);
   if (agentId === "codex") {
     const routerPath = checkRouterShim();
-    const existing = fs53.existsSync(targetPath) ? fs53.readFileSync(targetPath, "utf-8") : "";
+    const existing = fs55.existsSync(targetPath) ? fs55.readFileSync(targetPath, "utf-8") : "";
     const result = patchCodexTomlRouter(existing, routerPath);
     if (result.removed.length > 0) {
       console.log(`  Would remove old entries: ${result.removed.join(", ")}`);
@@ -38045,9 +38373,9 @@ ${agentConfig.name}:`);
   if (!config[key]) {
     config[key] = {};
   }
-  const rudiMcpShimPath = path55.join(PATHS.bins, "rudi-mcp");
-  const legacyMcpShimPath = path55.join(PATHS.home, "shims", "rudi-mcp");
-  const rudiStacksPath = path55.join(PATHS.home, "stacks");
+  const rudiMcpShimPath = path57.join(PATHS.bins, "rudi-mcp");
+  const legacyMcpShimPath = path57.join(PATHS.home, "shims", "rudi-mcp");
+  const rudiStacksPath = path57.join(PATHS.home, "stacks");
   const removedEntries = [];
   for (const [serverName, serverConfig] of Object.entries(config[key])) {
     if (serverName === "rudi") continue;
@@ -38086,7 +38414,7 @@ ${agentConfig.name}:`);
     action = "updated";
   }
   if (action !== "none" || removedEntries.length > 0) {
-    if (fs53.existsSync(targetPath)) {
+    if (fs55.existsSync(targetPath)) {
       const backup = backupConfig(targetPath);
       if (backup && flags.verbose) {
         console.log(`  Backup: ${backup}`);
@@ -39465,31 +39793,31 @@ var import_fs20 = __toESM(require("fs"), 1);
 var import_path18 = __toESM(require("path"), 1);
 
 // src/runtime-inspection.js
-var import_node_fs30 = __toESM(require("node:fs"), 1);
-var import_node_path32 = __toESM(require("node:path"), 1);
+var import_node_fs32 = __toESM(require("node:fs"), 1);
+var import_node_path34 = __toESM(require("node:path"), 1);
 init_src();
 function isWithinRoot(rootPath, candidatePath) {
-  const relative3 = import_node_path32.default.relative(rootPath, candidatePath);
-  return relative3 === "" || !relative3.startsWith(`..${import_node_path32.default.sep}`) && relative3 !== ".." && !import_node_path32.default.isAbsolute(relative3);
+  const relative3 = import_node_path34.default.relative(rootPath, candidatePath);
+  return relative3 === "" || !relative3.startsWith(`..${import_node_path34.default.sep}`) && relative3 !== ".." && !import_node_path34.default.isAbsolute(relative3);
 }
 function declaredRuntimeBins(manifest) {
   if (Array.isArray(manifest?.bins)) {
-    return manifest.bins.map((name) => ({ name, relativePath: import_node_path32.default.join("bin", name) }));
+    return manifest.bins.map((name) => ({ name, relativePath: import_node_path34.default.join("bin", name) }));
   }
   if (manifest?.bins && typeof manifest.bins === "object") {
     return Object.entries(manifest.bins).map(([name, descriptor]) => ({
       name,
-      relativePath: descriptor?.path || import_node_path32.default.join("bin", name)
+      relativePath: descriptor?.path || import_node_path34.default.join("bin", name)
     }));
   }
   return [];
 }
 function inspectRuntimeInstall(packageId) {
   const installRoot = getPackagePath(packageId);
-  const manifestPath = import_node_path32.default.join(installRoot, "manifest.json");
-  const rootExists = import_node_fs30.default.existsSync(installRoot);
-  const resolvedInstallRoot = rootExists ? import_node_fs30.default.realpathSync(installRoot) : installRoot;
-  const manifestPresent = import_node_fs30.default.existsSync(manifestPath);
+  const manifestPath = import_node_path34.default.join(installRoot, "manifest.json");
+  const rootExists = import_node_fs32.default.existsSync(installRoot);
+  const resolvedInstallRoot = rootExists ? import_node_fs32.default.realpathSync(installRoot) : installRoot;
+  const manifestPresent = import_node_fs32.default.existsSync(manifestPath);
   if (!manifestPresent) {
     return {
       binaries: [],
@@ -39502,7 +39830,7 @@ function inspectRuntimeInstall(packageId) {
     };
   }
   try {
-    const manifest = JSON.parse(import_node_fs30.default.readFileSync(manifestPath, "utf8"));
+    const manifest = JSON.parse(import_node_fs32.default.readFileSync(manifestPath, "utf8"));
     if (manifest.id !== packageId) {
       const actualId = Object.hasOwn(manifest, "id") ? JSON.stringify(manifest.id) : "(missing)";
       throw new Error(`Installed runtime manifest ID mismatch: expected ${packageId}, got ${actualId}`);
@@ -39511,21 +39839,21 @@ function inspectRuntimeInstall(packageId) {
       if (typeof name !== "string" || !name || typeof relativePath !== "string" || !relativePath) {
         throw new Error("Installed runtime manifest contains an invalid binary declaration");
       }
-      const binaryPath = import_node_path32.default.resolve(installRoot, relativePath);
+      const binaryPath = import_node_path34.default.resolve(installRoot, relativePath);
       if (!isWithinRoot(installRoot, binaryPath)) {
         throw new Error(`Installed runtime binary escapes its package root: ${name}`);
       }
-      if (!import_node_fs30.default.existsSync(binaryPath)) {
+      if (!import_node_fs32.default.existsSync(binaryPath)) {
         throw new Error(`Installed runtime binary is missing: ${name}`);
       }
-      const resolvedPath = import_node_fs30.default.realpathSync(binaryPath);
+      const resolvedPath = import_node_fs32.default.realpathSync(binaryPath);
       if (!isWithinRoot(resolvedInstallRoot, resolvedPath)) {
         throw new Error(`Installed runtime binary resolves outside its package root: ${name}`);
       }
-      if (!import_node_fs30.default.statSync(resolvedPath).isFile()) {
+      if (!import_node_fs32.default.statSync(resolvedPath).isFile()) {
         throw new Error(`Installed runtime binary is not a regular file: ${name}`);
       }
-      import_node_fs30.default.accessSync(resolvedPath, import_node_fs30.default.constants.X_OK);
+      import_node_fs32.default.accessSync(resolvedPath, import_node_fs32.default.constants.X_OK);
       return { name, path: binaryPath, resolvedPath };
     });
     if (binaries.length === 0) {
@@ -40684,11 +41012,11 @@ async function cmdStudio(args, flags) {
 }
 
 // src/commands/serve.js
-var import_node_http = __toESM(require("node:http"), 1);
+var import_node_http2 = __toESM(require("node:http"), 1);
 var import_node_url4 = require("node:url");
 
 // src/daemon/http/context.js
-var import_node_crypto11 = __toESM(require("node:crypto"), 1);
+var import_node_crypto14 = __toESM(require("node:crypto"), 1);
 var import_node_url3 = require("node:url");
 
 // src/daemon/http/errors.js
@@ -40760,7 +41088,7 @@ function createDaemonHttpContext() {
     } catch {
     }
     return {
-      requestId: import_node_crypto11.default.randomUUID(),
+      requestId: import_node_crypto14.default.randomUUID(),
       method: req?.method || null,
       path: pathname,
       startedAt: Date.now(),
@@ -40855,11 +41183,11 @@ function createDaemonHttpContext() {
       const chunks = [];
       let size = 0;
       let settled = false;
-      const finish = (callback, value) => {
+      const finish = (callback2, value) => {
         if (settled) return;
         settled = true;
         clearTimeout(timer);
-        callback(value);
+        callback2(value);
       };
       const timer = setTimeout(() => {
         const failure = new Error("Request body read timed out");
@@ -40908,7 +41236,7 @@ function createDaemonHttpContext() {
     if (!token || typeof candidate !== "string") return false;
     const expected = Buffer.from(token);
     const actual = Buffer.from(candidate);
-    return expected.length === actual.length && import_node_crypto11.default.timingSafeEqual(expected, actual);
+    return expected.length === actual.length && import_node_crypto14.default.timingSafeEqual(expected, actual);
   }
   return {
     REQUEST_ID_HEADER,
@@ -40918,7 +41246,7 @@ function createDaemonHttpContext() {
     checkAuth: checkAuth2,
     createRequestContext,
     error,
-    generateToken: () => import_node_crypto11.default.randomBytes(32).toString("hex"),
+    generateToken: () => import_node_crypto14.default.randomBytes(32).toString("hex"),
     getRequestContext,
     invalidField,
     json,
@@ -40935,7 +41263,7 @@ function createDaemonHttpContext() {
 init_src4();
 
 // src/daemon/operations/health.js
-var import_node_os9 = __toESM(require("node:os"), 1);
+var import_node_os10 = __toESM(require("node:os"), 1);
 init_src();
 function requireValidResult(name, result, validation) {
   if (!validation.ok) {
@@ -40998,7 +41326,7 @@ function getDaemonStatus2(options = {}) {
     port: normalizePort(options.port),
     uptimeMs,
     rudiHome: typeof options.rudiHome === "string" && options.rudiHome.length > 0 ? options.rudiHome : PATHS.home,
-    platform: typeof options.platform === "string" && options.platform.length > 0 ? options.platform : import_node_os9.default.platform(),
+    platform: typeof options.platform === "string" && options.platform.length > 0 ? options.platform : import_node_os10.default.platform(),
     runtime: options.runtime && typeof options.runtime === "object" && !Array.isArray(options.runtime) ? options.runtime : {
       name: "node",
       version: process.version
@@ -41109,13 +41437,13 @@ function buildDaemonHealthRoutes(ctx, options = {}) {
 }
 
 // src/daemon/routes/env.js
-var import_node_os10 = __toESM(require("node:os"), 1);
+var import_node_os11 = __toESM(require("node:os"), 1);
 function buildEnvRoutes(ctx) {
   const { json } = ctx;
   return {
     handle(_req, res, url) {
       if (url.pathname !== "/env") return false;
-      json(res, { home: import_node_os10.default.homedir(), platform: import_node_os10.default.platform() });
+      json(res, { home: import_node_os11.default.homedir(), platform: import_node_os11.default.platform() });
       return true;
     }
   };
@@ -41476,7 +41804,7 @@ function buildLocalLlmRoutes(ctx, deps = {}) {
 }
 
 // src/daemon/routes/agent-host-validation.js
-var import_node_path33 = __toESM(require("node:path"), 1);
+var import_node_path35 = __toESM(require("node:path"), 1);
 var MAX_AGENT_HOST_BODY_BYTES = 12 * 1024 * 1024;
 var LAUNCH_FIELDS = /* @__PURE__ */ new Set([
   "approvalMode",
@@ -41577,7 +41905,7 @@ function validateRequest(body, allowed, { resume = false } = {}) {
   }
   if (!resume) {
     Object.assign(options, {
-      originDirectory: import_node_path33.default.resolve(requireText(body.originDirectory, "originDirectory")),
+      originDirectory: import_node_path35.default.resolve(requireText(body.originDirectory, "originDirectory")),
       outputDirectory: body.outputDirectory == null ? void 0 : requireText(body.outputDirectory, "outputDirectory"),
       provider: requireText(body.provider, "provider", 64),
       workspace: body.workspace == null ? void 0 : requireText(body.workspace, "workspace"),
@@ -41647,7 +41975,7 @@ function validateAgentGroupRequest(body) {
   });
   return {
     groupId: assertAgentGroupId(body.groupId),
-    originDirectory: import_node_path33.default.resolve(requireText(body.originDirectory, "originDirectory")),
+    originDirectory: import_node_path35.default.resolve(requireText(body.originDirectory, "originDirectory")),
     tasks,
     workspace: requireText(body.workspace, "workspace"),
     workspaceMode: body.workspaceMode == null ? "auto" : requireText(body.workspaceMode, "workspaceMode", 32)
@@ -41875,7 +42203,7 @@ function buildAgentHostRoutes(ctx, dependencies = {}) {
 
 // src/daemon/routes/packages.js
 var import_crypto2 = __toESM(require("crypto"), 1);
-var fs61 = __toESM(require("fs/promises"), 1);
+var fs63 = __toESM(require("fs/promises"), 1);
 var fsSync3 = __toESM(require("fs"), 1);
 var import_path22 = __toESM(require("path"), 1);
 init_src4();
@@ -41947,7 +42275,7 @@ var defaultDeps = {
 async function loadManifest3(installPath) {
   const manifestPath = import_path22.default.join(installPath, "manifest.json");
   try {
-    const content = await fs61.readFile(manifestPath, "utf-8");
+    const content = await fs63.readFile(manifestPath, "utf-8");
     return JSON.parse(content);
   } catch {
     return null;
@@ -42092,7 +42420,7 @@ async function checkSecrets3(manifest, deps) {
 async function parseEnvExample2(installPath) {
   const examplePath = import_path22.default.join(installPath, ".env.example");
   try {
-    const content = await fs61.readFile(examplePath, "utf-8");
+    const content = await fs63.readFile(examplePath, "utf-8");
     const keys = [];
     for (const line of content.split("\n")) {
       const trimmed = line.trim();
@@ -42108,7 +42436,7 @@ async function parseEnvExample2(installPath) {
 async function cleanupFailedStackInstall2(stackId, stackPath, removeConfig, deps) {
   if (stackPath) {
     try {
-      await fs61.rm(stackPath, { recursive: true, force: true });
+      await fs63.rm(stackPath, { recursive: true, force: true });
     } catch {
     }
   }
@@ -42652,7 +42980,7 @@ async function cmdServe(_args, flags = {}) {
     buildPackageRoutes(ctx),
     buildAgentHostRoutes(ctx)
   ];
-  const server = import_node_http.default.createServer(async (req, res) => {
+  const server = import_node_http2.default.createServer(async (req, res) => {
     const requestContext = createRequestContext(req);
     attachRequestContext(res, requestContext);
     if (auth.handleCorsPreflight(req, res, requestContext)) return;
@@ -43662,6 +43990,9 @@ async function main() {
         break;
       case "info":
         await cmdInfo(args, flags);
+        break;
+      case "connectors":
+        await cmdConnectors(args, flags);
         break;
       case "auth":
       case "authenticate":
