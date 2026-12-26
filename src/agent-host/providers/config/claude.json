@@ -372,6 +372,19 @@
         ]
       },
       {
+        "id": "claude-sonnet-5-6",
+        "alias": "sonnet-5-6",
+        "name": "Claude Sonnet 5.6",
+        "description": "Exact Claude model ID; account access and runtime qualification apply.",
+        "reasoningEfforts": [
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max"
+        ]
+      },
+      {
         "id": "claude-sonnet-5-5",
         "alias": "sonnet-5-5",
         "name": "Claude Sonnet 5.5",
