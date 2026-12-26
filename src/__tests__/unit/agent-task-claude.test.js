@@ -205,7 +205,7 @@ permission_denials:[],result:'Static review complete.',structured_output:{outcom
   await assert.rejects(runAgentTaskInSession(reference, { environment }), /exists/);
 });
 
-test('Claude task completion requires one successful result bound to its initialized session', async t => {
+function completionFixture(t) {
   const { root, profile } = fixture(t);
   const store = createLaunchStore({ databasePath: path.join(root, 'store.db') });
   t.after(() => store.close());
@@ -229,6 +229,11 @@ test('Claude task completion requires one successful result bound to its initial
       return child;
     }, stdout: { write() {} }, stderr: { write() {} }, signalEmitter: new EventEmitter(),
   });
+  return { init, result, run };
+}
+
+test('Claude task completion requires one successful result bound to its initialized session', async t => {
+  const { init, result, run } = completionFixture(t);
   const success = await run([init, result]);
   assert.equal(success.status, 'completed');
   assert.deepEqual(success.taskFinalOutput, { outcome: 'no_work', outputs: [] });
@@ -257,5 +262,40 @@ test('Claude task completion requires one successful result bound to its initial
     [init, { type: 'turn.completed' }]]) {
     const failed = await run(events);
     assert.equal(failed.status, 'failed', JSON.stringify(events));
+  }
+});
+
+test('Claude task completion survives an API retry notice but not a real failure', async t => {
+  const { init, result, run } = completionFixture(t);
+  // Shape emitted by Claude Code before it retries a failed API request.
+  const retry = { type: 'system', subtype: 'api_retry', attempt: 1, max_retries: 10, retry_delay_ms: 538,
+    error_status: 529, error: 'overloaded', session_id: init.session_id, uuid: 'retry-fixture' };
+  const recovered = await run([init, retry, { ...retry, attempt: 2, error_status: null, error: 'unknown' }, result]);
+  assert.equal(recovered.status, 'completed', recovered.lastError);
+  assert.deepEqual(recovered.taskFinalOutput, { outcome: 'no_work', outputs: [] });
+
+  const assistant = { type: 'assistant', session_id: init.session_id, message: { content: [] } };
+  const without = name => Object.fromEntries(Object.entries(retry).filter(([key]) => key !== name));
+  for (const events of [
+    // Real failures, with or without an earlier retry.
+    [init, { type: 'error', message: 'failed' }, result],
+    [init, { type: 'error', error: { message: 'failed' } }, result],
+    [init, { ...retry, type: 'error' }, result],
+    [init, retry, { ...assistant, error: 'overloaded' }, result],
+    [init, retry, { ...result, subtype: 'error_during_execution', is_error: true }],
+    [init, { ...result, error: 'overloaded' }],
+    [init, retry],
+    // The final result still ends the stream.
+    [init, result, retry], [init, result, assistant],
+    // A retry belongs to the initialized session.
+    [retry, init, result], [init, { ...retry, session_id: 'other-session' }, result],
+    [init, without('session_id'), result],
+    // Nothing else that carries an error is a retry.
+    [init, { ...retry, subtype: 'status' }, result], [init, { ...retry, type: 'assistant' }, result],
+    ...['attempt', 'max_retries', 'retry_delay_ms', 'error_status', 'uuid']
+      .flatMap(name => [[init, without(name), result], [init, { ...retry, [name]: {} }, result]]),
+    [init, { ...retry, error: { message: 'failed' } }, result],
+  ]) {
+    assert.equal((await run(events)).status, 'failed', JSON.stringify(events));
   }
 });

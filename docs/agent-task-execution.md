@@ -52,6 +52,12 @@ event's `structured_output` object is the machine contract; `result` may contain
 human-readable prose. A present invalid structured record fails without falling
 back to prose. Older terminal events without that field must still contain a
 strict JSON manifest in `result`; report files alone never imply completion.
+When an API request fails with a retryable error, Claude Code reports a
+[`system/api_retry` event](https://code.claude.com/docs/en/headless) and tries
+again. That event names the failure in `error` but does not fail the task when it
+has the documented fields and belongs to the initialized session. Retries still
+count against the task timeout. Any other event with an `error` fails the task,
+including the ones Claude Code sends when its retries run out.
 The shared receipt path verifies output roots and hashes after custody closes.
 Native executable pins use `RUDI_AGENT_TASK_CLAUDE_PATH` and
 `RUDI_AGENT_TASK_CLAUDE_SHA256`; cross-provider pins are rejected.

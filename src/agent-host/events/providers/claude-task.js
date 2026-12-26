@@ -1,3 +1,15 @@
+// Claude Code sends system/api_retry before it retries a failed API request and
+// names that failure in `error`. Only that documented event, sent inside the
+// initialized session, is not a failure. If retries run out, later events fail.
+function isApiRetryNotice(state, event) {
+  return event.type === 'system' && event.subtype === 'api_retry'
+    && event.session_id === state.sessionId
+    && typeof event.error === 'string' && typeof event.uuid === 'string'
+    && Number.isSafeInteger(event.attempt) && Number.isSafeInteger(event.max_retries)
+    && Number.isSafeInteger(event.retry_delay_ms)
+    && (event.error_status === null || Number.isSafeInteger(event.error_status));
+}
+
 // A task result must close the same fresh session. Assistant text and
 // Codex-shaped terminal events cannot substitute for a Claude result.
 export function consumeClaudeTaskEvent(state, event) {
@@ -13,7 +25,7 @@ export function consumeClaudeTaskEvent(state, event) {
     state.sessionId = event.session_id;
   }
   if (!state.sessionId && event.type !== 'system') throw new Error('Claude event before initialization');
-  if (event.type === 'error' || event.error) throw new Error('Claude native failure');
+  if (event.type === 'error' || (event.error && !isApiRetryNotice(state, event))) throw new Error('Claude native failure');
   if (event.type !== 'result') return;
   if (!state.sessionId || event.session_id !== state.sessionId || event.subtype !== 'success'
       || event.is_error !== false || !Array.isArray(event.permission_denials)
