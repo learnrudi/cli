@@ -91,7 +91,8 @@ test('Claude capability preflight rejects version drift and failed kernel probes
     spawnSyncImpl:(_binary,args)=>({status:0,stdout:args[0]==='--version'?version:
       args[0]==='auth'?JSON.stringify(observed):probe})});
   const passed='{"audit_session_escape_denied":true,"supervisor_signal_denied":true}';
-  assert.equal(check('2.1.294 (Claude Code)',passed).account.id,account.id);
-  assert.throws(()=>check('2.1.295 (Claude Code)',passed),/version/);
-  assert.throws(()=>check('2.1.294 (Claude Code)','{}'),/containment/);
+  assert.equal(check('2.1.358 (Claude Code)',passed).account.id,account.id);
+  // 2.1.294 predates Sonnet 5.6; neighbouring releases were never qualified.
+  for (const version of ['2.1.294','2.1.357','2.1.359']) assert.throws(()=>check(`${version} (Claude Code)`,passed),/version/);
+  assert.throws(()=>check('2.1.358 (Claude Code)','{}'),/containment/);
 });

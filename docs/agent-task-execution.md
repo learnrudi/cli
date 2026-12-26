@@ -6,8 +6,11 @@ x86_64, with native Codex 0.160.1**. Claude qualification is specified below; ot
 not deployment, launchd acceptance, or proof of NFL research.
 
 Claude workspace tasks require an explicit account and native Claude Code
-2.1.294 on qualified Darwin 24 x86_64. Preflight verifies the selected seat,
+2.1.358 on qualified Darwin 24 x86_64. Preflight verifies the selected seat,
 organization, config directory, native version and OS containment capability.
+The version is exact: other releases are refused until they are qualified.
+Runners built from earlier source keep the version they were built with
+(2.1.294), so existing pinned tasks are unaffected.
 There is no default-account fallback. Managed native policy requires separate
 qualification and fails closed.
 
