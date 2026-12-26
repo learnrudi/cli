@@ -79,3 +79,30 @@ test('current and active legacy Claude models preserve their native effort bound
     assert.equal(validateTaskProfile({ ...withoutEffort, model }, binding).model, model);
   }
 });
+
+test('Sonnet 5.6 reaches native Claude at the requested effort without moving the sonnet alias', async t => {
+  const { taskClaudeArgs } = await import('../../agent-host/task-claude.js');
+  const { loadProviderConfig, resolveModel } = await import('../../agent-host/providers/catalog.js');
+  const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'catalog-sonnet-')));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  for (const name of ['project', 'out', 'runtime', 'claude', 'anthropic']) fs.mkdirSync(path.join(root, name), { mode: 0o700 });
+  const profile = { schema_version: 1, provider: 'claude', model: 'claude-sonnet-5-6',
+    account: { id: 'claude-fixture', email: 'fixture@example.test', organization_id: 'org-fixture',
+      config_directory: path.join(root, 'claude'), anthropic_directory: path.join(root, 'anthropic') },
+    workspace_mode: 'registered-shared', working_directory: path.join(root, 'project'),
+    read_roots: [path.join(root, 'project')], write_roots: [path.join(root, 'out')],
+    network: 'disabled', timeout_ms: 1000 };
+  const binding = { working_directory: profile.working_directory,
+    outputs: { deliverables: profile.write_roots, runtime: path.join(root, 'runtime') } };
+  for (const reasoning_effort of ['low', 'medium', 'high', 'xhigh', 'max']) {
+    const validated = validateTaskProfile({ ...profile, reasoning_effort }, binding);
+    const args = taskClaudeArgs({ taskProfile: validated, model: validated.model });
+    assert.equal(args[args.indexOf('--model') + 1], 'claude-sonnet-5-6');
+    assert.equal(args[args.indexOf('--effort') + 1], reasoning_effort);
+  }
+  assert.throws(() => validateTaskProfile({ ...profile, reasoning_effort: 'ultra' }, binding), /reasoning effort/);
+  assert.throws(() => validateTaskProfile({ ...profile, model: 'sonnet-5-6', reasoning_effort: 'medium' }, binding), /exact configured model/);
+  const config = loadProviderConfig('claude');
+  assert.equal(resolveModel(config, 'sonnet-5-6'), 'claude-sonnet-5-6');
+  assert.equal(resolveModel(config, 'sonnet'), 'claude-sonnet-5');
+});

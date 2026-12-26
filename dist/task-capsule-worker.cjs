@@ -14811,6 +14811,19 @@ var claude_default = {
         ]
       },
       {
+        id: "claude-sonnet-5-6",
+        alias: "sonnet-5-6",
+        name: "Claude Sonnet 5.6",
+        description: "Exact Claude model ID; account access and runtime qualification apply.",
+        reasoningEfforts: [
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max"
+        ]
+      },
+      {
         id: "claude-sonnet-5-5",
         alias: "sonnet-5-5",
         name: "Claude Sonnet 5.5",
@@ -20249,7 +20262,7 @@ var import_node_fs15 = __toESM(require("node:fs"), 1);
 var import_node_os8 = __toESM(require("node:os"), 1);
 var import_node_path18 = __toESM(require("node:path"), 1);
 var import_node_child_process13 = require("node:child_process");
-var TASK_CLAUDE_VERSION = "2.1.294";
+var TASK_CLAUDE_VERSION = "2.1.358";
 function assertClaudeTaskCapabilities({ binaryPath, profile }, { spawnSyncImpl = import_node_child_process13.spawnSync, helperPathImpl = auditHelperPath } = {}) {
   const helper = helperPathImpl();
   if (!profile.account || profile.access_mode !== "trusted" && profile.network !== "disabled") throw new Error("Claude task requires an explicit account and disabled tool network");

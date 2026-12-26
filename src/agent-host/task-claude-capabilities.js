@@ -6,7 +6,7 @@ import { auditHelperPath } from './task-audit.js';
 import { inspectClaudeTaskSeat, taskClaudeEnvironment } from './task-claude.js';
 import { claudeSandboxPolicy } from './task-claude-sandbox.js';
 
-export const TASK_CLAUDE_VERSION = '2.1.294';
+export const TASK_CLAUDE_VERSION = '2.1.358';
 
 export function assertClaudeTaskCapabilities({binaryPath,profile}, {spawnSyncImpl=spawnSync,helperPathImpl=auditHelperPath}={}) {
   const helper = helperPathImpl(); // Enforces the qualified OS/architecture and installed helper.
