@@ -27019,6 +27019,9 @@ function readLaunchEvents({ eventFile, limitBytes = 1024 * 1024, offset = 0 }) {
 var import_node_child_process10 = require("node:child_process");
 
 // src/agent-host/events/providers/claude-task.js
+function isApiRetryNotice(state, event) {
+  return event.type === "system" && event.subtype === "api_retry" && event.session_id === state.sessionId && typeof event.error === "string" && typeof event.uuid === "string" && Number.isSafeInteger(event.attempt) && Number.isSafeInteger(event.max_retries) && Number.isSafeInteger(event.retry_delay_ms) && (event.error_status === null || Number.isSafeInteger(event.error_status));
+}
 function consumeClaudeTaskEvent(state, event) {
   if (state.terminal) throw new Error("Claude output after terminal result");
   if (event.session_id !== void 0) {
@@ -27030,7 +27033,7 @@ function consumeClaudeTaskEvent(state, event) {
     state.sessionId = event.session_id;
   }
   if (!state.sessionId && event.type !== "system") throw new Error("Claude event before initialization");
-  if (event.type === "error" || event.error) throw new Error("Claude native failure");
+  if (event.type === "error" || event.error && !isApiRetryNotice(state, event)) throw new Error("Claude native failure");
   if (event.type !== "result") return;
   if (!state.sessionId || event.session_id !== state.sessionId || event.subtype !== "success" || event.is_error !== false || !Array.isArray(event.permission_denials) || event.permission_denials.length !== 0) throw new Error("invalid Claude terminal result");
   const structured = Object.hasOwn(event, "structured_output");
